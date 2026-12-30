@@ -203,6 +203,7 @@ nav a.on{color:var(--accent);background:#38d6c418}
   <div class="row"><span>Chip temperature</span><b id="chip">–</b></div>
   <div class="row"><span>Firmware</span><b id="version">–</b></div></div>
  <div class="card wide"><h2>Firmware update</h2>
+  <div class="row"><span>Installed version</span><b id="installed">–</b></div>
   <div class="row"><span>Latest release</span><b id="latest">–</b></div>
   <button type="button" id="check">Check for update</button>
   <button type="button" id="install" hidden>Install</button>
@@ -521,6 +522,7 @@ function show(s, rate, bits, now) {
   set('wake', s.wake);
   set('chip', s.chip + ' °C');
   set('version', s.version);
+  set('installed', s.version);
   set('health', s.safe ? 'safe mode: reduced functions' : 'normal');
   set('reset', resets[s.reset] ?? 'code ' + s.reset);
   set('crashes', s.crashes);
