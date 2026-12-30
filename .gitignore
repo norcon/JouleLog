@@ -1,0 +1,12 @@
+**/build*/
+**/sdkconfig
+**/sdkconfig.old
+__pycache__/
+logger/main/secrets.h
+
+# recordings contain position data
+*.JLG
+*.jlg
+*.csv
+*.log
+.DS_Store

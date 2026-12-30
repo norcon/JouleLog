@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0f17">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>JouleLog</title>
+<style>
+:root{--bg:#0b0f17;--card:#141b28;--line:#243044;--text:#eef3fb;--dim:#8996ad;--accent:#38d6c4;--blue:#5aa9ff;--good:#4ade80;--warn:#fbbf24;--bad:#f87171}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{color-scheme:dark}
+body{font:15px system-ui,-apple-system,sans-serif;background:radial-gradient(120% 60% at 50% 0,#16233a,var(--bg) 70%) fixed var(--bg);color:var(--text);
+ padding:0 max(12px,env(safe-area-inset-right)) calc(84px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));font-variant-numeric:tabular-nums}
+.wrap{max-width:560px;margin:0 auto}
+header{display:flex;align-items:center;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top)) 2px 12px}
+h1{font-size:20px;letter-spacing:.14em;text-transform:uppercase;background:linear-gradient(90deg,var(--accent),var(--blue));-webkit-background-clip:text;background-clip:text;color:transparent}
+.pill{display:flex;align-items:center;gap:7px;padding:5px 11px;border:1px solid var(--line);border-radius:99px;font-size:12px;color:var(--dim)}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--bad)}
+.online .pill i{background:var(--good);box-shadow:0 0 8px var(--good);animation:pulse 2s infinite}
+@keyframes pulse{50%{opacity:.35}}
+main{transition:opacity .3s,filter .3s}
+body:not(.online) main{opacity:.45;filter:grayscale(1)}
+section{display:none}
+section.on{display:grid;grid-template-columns:1fr 1fr;gap:10px;animation:in .25s ease}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.card{background:linear-gradient(160deg,#182133,var(--card));border:1px solid var(--line);border-radius:18px;padding:14px;min-width:0}
+.wide{grid-column:1/-1}
+h2{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin-bottom:6px}
+.big{font-size:28px;font-weight:700;line-height:1.15;white-space:nowrap}
+.big small,.row small{font-size:13px;font-weight:500;color:var(--dim);margin-left:3px}
+.sub{font-size:12px;color:var(--dim);margin-top:2px}
+.ring{position:relative;width:min(230px,72vw);margin:0 auto}
+.ring svg{width:100%;display:block}
+.ring circle{fill:none;stroke-width:12;stroke-linecap:round;transform:rotate(135deg);transform-origin:center}
+.ring .track{stroke:var(--line);stroke-dasharray:377 503}
+.ring .val{stroke:url(#grad);stroke-dasharray:0 503;transition:stroke-dasharray .6s}
+.ring div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring b{font-size:52px;line-height:1}
+.gears{display:flex;justify-content:center;gap:8px;margin-top:4px}
+.gears span{width:40px;height:40px;display:grid;place-items:center;border-radius:12px;border:1px solid var(--line);color:var(--dim);font-weight:700}
+.gears span.on{background:var(--accent);border-color:var(--accent);color:#04201d;box-shadow:0 0 14px #38d6c466}
+.bar{height:12px;border-radius:99px;background:var(--line);overflow:hidden;position:relative;margin-top:10px}
+.bar i{position:absolute;top:0;bottom:0;left:0;width:0;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--blue));transition:all .4s}
+.bar.center::after{content:'';position:absolute;left:50%;top:0;bottom:0;width:2px;background:var(--dim)}
+.spark{width:100%;height:56px;display:block;margin-top:8px}
+.spark path{fill:none;stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border:0;padding-bottom:0}
+.row span{color:var(--dim)}
+.row b{text-align:right;overflow-wrap:anywhere}
+.gmeter{width:min(200px,60vw);margin:4px auto 0;display:block}
+.gmeter circle,.gmeter line{fill:none;stroke:var(--line);stroke-width:1.5}
+.gmeter #dot{fill:var(--accent);stroke:none;transition:all .25s}
+input{width:100%;background:#0d1320;border:1px solid var(--line);border-radius:12px;color:var(--text);font-size:16px;padding:10px 12px;margin-bottom:8px}
+table{width:100%;border-collapse:collapse;font:13px ui-monospace,Menlo,monospace}
+th{font:600 11px system-ui;color:var(--dim);text-align:left;text-transform:uppercase}
+td,th{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{color:var(--accent);font-weight:700}
+td:last-child{word-spacing:2px}
+label{display:block;font-size:12px;color:var(--dim);margin-bottom:2px}
+label input{margin-top:4px}
+form h2{margin-top:6px}
+button{width:100%;border:0;border-radius:12px;padding:13px;margin:6px 0;font:600 15px system-ui;color:#04201d;background:linear-gradient(90deg,var(--accent),var(--blue))}
+button:disabled{opacity:.4}
+button.danger{background:none;border:1px solid var(--bad);color:var(--bad);margin:14px 0 4px}
+button.danger.armed{background:var(--bad);color:#2a0505}
+mark{background:var(--warn);color:#201500;border-radius:3px;padding:0 2px}
+.note{font-size:12px;color:var(--dim);text-align:center;padding:2px 8px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;background:#0d1320ee;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav a{flex:1;max-width:110px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;border-radius:12px;color:var(--dim);text-decoration:none;font-size:11px}
+nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav a.on{color:var(--accent);background:#38d6c418}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+
+<div class="wrap">
+<header><h1>JouleLog</h1><div class="pill"><i></i><span id="link">connecting …</span></div></header>
+<main>
+
+<section id="tab-start">
+ <div class="card wide">
+  <div class="ring">
+   <svg viewBox="0 0 184 184"><defs><linearGradient id="grad" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#38d6c4"/><stop offset="1" stop-color="#5aa9ff"/></linearGradient></defs>
+    <circle class="track" cx="92" cy="92" r="80"/><circle class="val" id="socring" cx="92" cy="92" r="80"/></svg>
+   <div><h2>State of charge</h2><b id="soc">–</b><span class="sub" id="socsub"></span></div>
+  </div>
+  <div class="gears" id="gears"><span>P</span><span>R</span><span>N</span><span>D</span></div>
+ </div>
+ <div class="card"><h2>Speed</h2><div class="big"><span id="speed">–</span><small>km/h</small></div><div class="sub" id="speedsrc"></div></div>
+ <div class="card"><h2>Power</h2><div class="big"><span id="power">–</span><small>kW</small></div><div class="bar center"><i id="powerbar"></i></div></div>
+ <div class="card"><h2>CAN bus</h2><div class="big"><span id="rate">–</span><small>/s</small></div><div class="sub">Frames</div></div>
+ <div class="card"><h2>Sleep</h2><div class="big" id="sleep">–</div><div class="sub" id="sleepsub"></div></div>
+ <div class="card"><h2>Recording</h2><div class="big" id="rec">–</div><div class="sub" id="recsub"></div></div>
+ <div class="card"><h2>GPS</h2><div class="big"><span id="sats">–</span><small>sats</small></div><div class="sub" id="fixsub"></div></div>
+</section>
+
+<section id="tab-battery">
+ <div class="card wide"><h2>Battery power, last 60 s</h2><div class="big"><span id="power2">–</span><small>kW</small></div>
+  <svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none"><path id="sparkpower"/></svg>
+  <div class="sub">Sign not yet verified on a car</div></div>
+ <div class="card"><h2>Voltage</h2><div class="big"><span id="packv">–</span><small>V</small></div></div>
+ <div class="card"><h2>Current</h2><div class="big"><span id="packa">–</span><small>A</small></div></div>
+ <div class="card wide"><h2>Cells</h2>
+  <div class="row"><span>Highest voltage</span><b id="cellmax">–</b></div>
+  <div class="row"><span>Lowest voltage</span><b id="cellmin">–</b></div>
+  <div class="row"><span>Difference</span><b id="celldiff">–</b></div>
+  <div class="row"><span>Highest temperature</span><b id="tmax">–</b></div>
+  <div class="row"><span>Lowest temperature</span><b id="tmin">–</b></div></div>
+ <div class="card wide"><h2>Temperatures</h2>
+  <div class="row"><span>Battery max</span><b id="ptmax">–</b></div>
+  <div class="row"><span>Battery min</span><b id="ptmin">–</b></div>
+  <div class="row"><span>Battery coolant</span><b id="coolant">–</b></div>
+  <div class="row"><span>Outside</span><b id="ambient">–</b></div></div>
+ <div class="card wide"><h2>Limits and counters</h2>
+  <div class="row"><span>Regen available</span><b id="regen">–</b></div>
+  <div class="row"><span>Discharge available</span><b id="discharge">–</b></div>
+  <div class="row"><span>Total charged</span><b id="kwhin">–</b></div>
+  <div class="row"><span>Total discharged</span><b id="kwhout">–</b></div></div>
+ <div class="card wide"><h2>12 Volt</h2>
+  <div class="row"><span>Supply (DC/DC)</span><b id="dcdcv">–</b></div>
+  <div class="row"><span>Current (DC/DC)</span><b id="dcdca">–</b></div>
+  <div class="row"><span>Battery current</span><b id="lva">–</b></div></div>
+ <div class="card wide"><h2>Energy and vehicle</h2>
+  <div class="row"><span>Energy remaining</span><b id="remain">–</b></div>
+  <div class="row"><span>Full capacity</span><b id="full">–</b></div>
+  <div class="row"><span>12 V battery</span><b id="lv">–</b></div>
+  <div class="row"><span>Rated range</span><b id="range">–</b></div>
+  <div class="row"><span>Consumption</span><b id="whkm">–</b></div>
+  <div class="row"><span>Odometer</span><b id="odo">–</b></div></div>
+</section>
+
+<section id="tab-drive">
+ <div class="card wide"><h2>Speed, last 60 s</h2><div class="big"><span id="speed2">–</span><small>km/h</small></div>
+  <svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none"><path id="sparkspeed"/></svg></div>
+ <div class="card wide"><h2>Accelerator</h2><div class="big"><span id="pedal">–</span><small>%</small></div><div class="bar"><i id="pedalbar"></i></div></div>
+ <div class="card"><h2>Front motor</h2><div class="big"><span id="front">–</span><small>kW</small></div></div>
+ <div class="card"><h2>Rear motor</h2><div class="big"><span id="rear">–</span><small>kW</small></div></div>
+ <div class="card wide"><h2>Lateral and longitudinal acceleration</h2>
+  <svg class="gmeter" viewBox="-60 -60 120 120"><circle r="56"/><circle r="28"/><line x1="-56" x2="56"/><line y1="-56" y2="56"/><circle id="dot" r="6"/></svg>
+  <div class="note" id="accel">–</div><div class="note">Outer ring 0.5 g. Axes depend on how the device is mounted.</div></div>
+ <div class="card wide"><h2>GPS</h2>
+  <div class="row"><span>Reception</span><b id="fix">–</b></div>
+  <div class="row"><span>Position</span><b id="pos">–</b></div>
+  <div class="row"><span>GPS speed</span><b id="gpsspeed">–</b></div>
+  <div class="row"><span>Time</span><b id="time">–</b></div></div>
+</section>
+
+<section id="tab-can">
+ <div class="card wide"><h2>Frames per second</h2><div class="big" id="rate2">–</div>
+  <svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none"><path id="sparkrate"/></svg></div>
+ <div class="card wide"><h2>Bus load</h2><div class="big"><span id="load">–</span><small>% of 500 kbit/s</small></div><div class="bar"><i id="loadbar"></i></div></div>
+ <div class="card"><h2>Total frames</h2><div class="big" id="frames">–</div></div>
+ <div class="card"><h2>Bus errors</h2><div class="big" id="errors">–</div></div>
+ <div class="card wide"><h2>CAN-IDs: <span id="ids">0</span></h2>
+  <input id="filter" placeholder="Filter by ID, e.g. 118" autocomplete="off" autocapitalize="characters">
+  <table><thead><tr><th>ID</th><th>/s</th><th>Data</th></tr></thead><tbody id="rows"></tbody></table>
+  <div class="note">Yellow: changed within the last 3 seconds</div></div>
+</section>
+
+<section id="tab-system">
+ <div class="card wide"><h2>SD card</h2>
+  <div class="row"><span>Status</span><b id="card">–</b></div>
+  <div class="row"><span>File</span><b id="file">–</b></div>
+  <div class="row"><span>Used</span><b id="used">–</b></div>
+  <div class="row"><span>Free</span><b id="free">–</b></div>
+  <div class="row"><span>Size</span><b id="total">–</b></div>
+  <div class="bar"><i id="usedbar"></i></div>
+  <div class="row"><span>Time left</span><b id="hours">–</b></div>
+  <div class="row"><span>Lost frames</span><b id="lost">–</b></div>
+  <button type="button" class="danger" id="format">Format SD card</button>
+  <div class="note" id="formatted"></div></div>
+ <div class="card wide"><h2>Load</h2>
+  <div class="row"><span>CPU</span><b id="cpu">–</b></div><div class="bar"><i id="cpubar"></i></div>
+  <div class="row"><span>RAM used</span><b id="ramused">–</b></div>
+  <div class="row"><span>RAM free</span><b id="ramfree">–</b></div><div class="bar"><i id="rambar"></i></div>
+  <div class="row"><span>Firmware in flash</span><b id="app">–</b></div>
+  <div class="row"><span>Free for firmware</span><b id="appfree">–</b></div><div class="bar"><i id="appbar"></i></div>
+  <div class="row"><span>Total flash</span><b id="flash">–</b></div></div>
+ <div class="card wide"><h2>Device</h2>
+  <div class="row"><span>Uptime</span><b id="uptime">–</b></div>
+  <div class="row"><span>Woken by</span><b id="wake">–</b></div>
+  <div class="row"><span>Chip temperature</span><b id="chip">–</b></div>
+  <div class="row"><span>Firmware</span><b id="version">–</b></div></div>
+ <div class="card wide"><h2>Stability</h2>
+  <div class="row"><span>Status</span><b id="health">–</b></div>
+  <div class="row"><span>Last start</span><b id="reset">–</b></div>
+  <div class="row"><span>Crashes since power on</span><b id="crashes">–</b></div>
+  <div class="row"><span>SD errors</span><b id="sderrors">–</b></div>
+  <div class="row"><span>CAN restarts</span><b id="canrestarts">–</b></div>
+  <div class="row"><span>Lowest free memory</span><b id="heap">–</b></div></div>
+ <div class="note wide">Vehicle values follow signal data for car software 2026.26 and are not verified on a car yet. “–” means not received.</div>
+</section>
+<section id="tab-setup">
+ <div class="card wide"><h2>Connection</h2>
+  <div class="row"><span>Home Wi-Fi</span><b id="homeip">–</b></div>
+  <div class="row"><span>Home Assistant (MQTT)</span><b id="mqtt">–</b></div></div>
+ <form class="card wide" id="setup">
+  <h2>Home Wi-Fi</h2>
+  <label>Network name<input name="ssid" maxlength="32" autocomplete="off" autocapitalize="none" autocorrect="off"></label>
+  <label>Password<input name="pass" type="password" maxlength="63" autocomplete="off"></label>
+  <h2>MQTT-Broker</h2>
+  <label>Address<input name="host" maxlength="64" placeholder="e.g. 192.168.1.10" autocomplete="off" autocapitalize="none" autocorrect="off"></label>
+  <label>Port<input name="port" type="number" min="1" max="65535" value="1883" inputmode="numeric"></label>
+  <label>User<input name="user" maxlength="64" autocomplete="off" autocapitalize="none" autocorrect="off"></label>
+  <label>Password<input name="mqttpass" type="password" maxlength="64" autocomplete="off"></label>
+  <button id="save" disabled>Save and restart</button>
+  <div class="note" id="saved"></div>
+ </form>
+ <div class="note wide">Empty network name turns home Wi-Fi off. An empty password keeps the stored one. Settings can only be changed on the JouleLog Wi-Fi.</div>
+</section>
+</main>
+</div>
+
+<nav>
+ <a href="#start"><svg viewBox="0 0 24 24"><path d="M4 18a9 9 0 1 1 16 0"/><path d="m12 14 4-5"/><circle cx="12" cy="14" r="1.5"/></svg>Start</a>
+ <a href="#battery"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="16" height="10" rx="2"/><path d="M22 10v4M11 9l-2 3h4l-2 3"/></svg>Battery</a>
+ <a href="#drive"><svg viewBox="0 0 24 24"><path d="M12 3 5 20l7-4 7 4z"/></svg>Drive</a>
+ <a href="#can"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>CAN</a>
+ <a href="#system"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>System</a>
+ <a href="#setup"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>Setup</a>
+</nav>
+
+<script>
+const $ = id => document.getElementById(id);
+const set = (id, text) => { $(id).textContent = text; };
+const num = (v, digits = 0) => v === null || v === undefined ? '–' : v.toLocaleString('en-GB', {minimumFractionDigits: digits, maximumFractionDigits: digits});
+const unit = (v, digits, u) => v === null || v === undefined ? '–' : num(v, digits) + ' ' + u;
+const size = b => b >= 1e9 ? num(b / 1e9, 1) + ' GB' : num(b / 1e6, 1) + ' MB';
+const duration = s => `${Math.floor(s / 3600)} h ${Math.floor(s / 60) % 60} min ${s % 60} s`;
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+// same order as tesla.h
+const T = {soc: 0, packv: 1, packa: 2, kw: 3, speed: 4, gear: 5, pedal: 6, rear: 7, front: 8,
+           tmax: 9, tmin: 10, cmax: 11, cmin: 12, full: 13, remain: 14, lv: 15, odo: 16,
+           ambient: 17, coolant: 18, ptmin: 19, ptmax: 20, dcdcv: 21, dcdca: 22, lva: 23, kwhout: 24, kwhin: 25,
+           regen: 26, discharge: 27, range: 28, whkm: 29};
+
+// values of esp_reset_reason()
+const resets = {1: 'Power on', 3: 'Software restart', 4: 'Crash', 5: 'Watchdog', 6: 'Watchdog', 7: 'Watchdog',
+                8: 'Wake-up', 9: 'Brownout', 11: 'USB'};
+const seen = new Map();  // ID -> {data, changed: time per byte}
+const history = {power: [], speed: [], rate: []};
+let prev = null, last = null;
+
+function tabs() {
+  const tab = ['start', 'battery', 'drive', 'can', 'system', 'setup'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'start';
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 'tab-' + tab));
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.hash === '#' + tab));
+  if (tab === 'setup') loadSettings();
+  scrollTo(0, 0);
+}
+const form = $('setup');
+async function loadSettings() {
+  $('save').disabled = true;
+  try {
+    const r = await fetch('/config', {cache: 'no-store'});
+    if (!r.ok) throw 0;
+    const c = await r.json();
+    for (const k of ['ssid', 'host', 'port', 'user']) form.elements[k].value = c[k];
+    form.elements.pass.placeholder = c.hasPass ? 'saved' : '';
+    form.elements.mqttpass.placeholder = c.hasMqttPass ? 'saved' : '';
+    $('save').disabled = false;
+    set('saved', '');
+  } catch (e) {
+    set('saved', 'Settings are only available on the JouleLog Wi-Fi');
+  }
+}
+form.addEventListener('submit', async e => {
+  e.preventDefault();
+  $('save').disabled = true;
+  try {
+    const r = await fetch('/config', {method: 'POST', body: new URLSearchParams(new FormData(form))});
+    set('saved', await r.text());
+    if (!r.ok) $('save').disabled = false;
+  } catch (err) {
+    set('saved', 'No response, please try again');
+    $('save').disabled = false;
+  }
+});
+
+// tap twice so nothing gets erased by accident
+const formatButton = $('format');
+let disarm = null;
+function resetFormatButton() {
+  clearTimeout(disarm);
+  disarm = null;
+  formatButton.classList.remove('armed');
+  formatButton.textContent = 'Format SD card';
+}
+formatButton.addEventListener('click', async () => {
+  if (!disarm) {
+    formatButton.classList.add('armed');
+    formatButton.textContent = 'Erase everything? Tap again';
+    disarm = setTimeout(resetFormatButton, 5000);
+    return;
+  }
+  resetFormatButton();
+  try {
+    const r = await fetch('/format', {method: 'POST', headers: {'X-JouleLog': 'format'}});
+    set('formatted', r.status === 403 ? 'Only possible on the JouleLog Wi-Fi' : await r.text());
+  } catch (e) {
+    set('formatted', 'No response');
+  }
+});
+
+addEventListener('hashchange', tabs);
+tabs();
+
+function spark(id, values) {
+  const real = values.filter(v => v !== null);
+  if (real.length < 2) { $(id).setAttribute('d', ''); return; }
+  const lo = Math.min(0, ...real), hi = Math.max(1, ...real);
+  let pen = 'M', d = '';
+  values.forEach((v, i) => {
+    if (v === null) { pen = 'M'; return; }
+    d += `${pen}${((i + 60 - values.length) / 59 * 100).toFixed(1)} ${(38 - (v - lo) / (hi - lo) * 36).toFixed(1)}`;
+    pen = 'L';
+  });
+  $(id).setAttribute('d', d);
+}
+
+function record(key, value) {
+  history[key].push(value);
+  if (history[key].length > 60) history[key].shift();
+}
+
+function bytes(id, data, now) {
+  const old = seen.get(id);
+  const pairs = data.match(/../g) || [];
+  const changed = pairs.map((p, i) =>
+    old && old.data[i] !== undefined && old.data[i] !== p ? now : old?.changed[i] ?? -1e9);
+  seen.set(id, {data: pairs, changed});
+}
+
+function table() {
+  if (!last) return;
+  const now = performance.now(), want = $('filter').value.trim().toUpperCase();
+  $('rows').innerHTML = last.ids.filter(([id]) => id.includes(want)).map(([id]) => {
+    const e = seen.get(id);
+    const data = e.data.map((p, i) => now - e.changed[i] < 3000 ? `<mark>${p}</mark>` : p).join(' ');
+    return `<tr><td>${id}</td><td>${last.rates.get(id) ?? '–'}</td><td>${data}</td></tr>`;
+  }).join('');
+}
+$('filter').addEventListener('input', table);
+
+function show(s, rate, bits, now) {
+  const t = s.tesla;
+  const soc = t[T.soc];
+  set('soc', soc === null ? '–' : num(soc) + ' %');
+  set('socsub', t[T.remain] === null ? '' : num(t[T.remain], 1) + ' kWh');
+  $('socring').style.strokeDasharray = `${soc === null ? 0 : clamp(soc, 0, 100) * 3.77} 503`;
+  $('socring').style.opacity = soc ? 1 : 0;
+  [...$('gears').children].forEach((g, i) => g.classList.toggle('on', t[T.gear] === i + 1));
+
+  const speed = t[T.speed] ?? (s.valid ? s.kmh : null);
+  set('speed', num(speed));
+  set('speed2', num(speed));
+  set('speedsrc', t[T.speed] !== null ? 'from the car' : s.valid ? 'from GPS' : '');
+  const kw = t[T.kw];
+  set('power', num(kw, 1));
+  set('power2', num(kw, 1));
+  // bar starts in the middle, full scale 150 kW
+  const half = kw === null ? 0 : clamp(Math.abs(kw) / 150, 0, 1) * 50;
+  $('powerbar').style.left = (kw < 0 ? 50 - half : 50) + '%';
+  $('powerbar').style.width = half + '%';
+
+  set('rate', num(rate));
+  set('rate2', num(rate));
+  set('sleep', s.sleepIn < 0 ? 'awake' : s.sleepIn + ' s');
+  set('sleepsub', s.sleepIn < 0 ? 'computer on USB' : `bus quiet for ${s.idle} s`);
+  set('rec', s.card ? 'on' : 'off');
+  $('rec').style.color = s.card ? 'var(--good)' : 'var(--warn)';
+  set('recsub', s.card ? size(s.fileBytes) : 'no SD card');
+  set('sats', s.sats);
+  set('fixsub', s.valid ? 'position fix' : 'no position');
+
+  set('packv', num(t[T.packv], 1));
+  set('packa', num(t[T.packa], 1));
+  set('cellmax', unit(t[T.cmax], 3, 'V'));
+  set('cellmin', unit(t[T.cmin], 3, 'V'));
+  set('celldiff', t[T.cmax] === null || t[T.cmin] === null ? '–' : num((t[T.cmax] - t[T.cmin]) * 1000) + ' mV');
+  set('tmax', unit(t[T.tmax], 1, '°C'));
+  set('tmin', unit(t[T.tmin], 1, '°C'));
+  set('remain', unit(t[T.remain], 1, 'kWh'));
+  set('full', unit(t[T.full], 1, 'kWh'));
+  set('lv', unit(t[T.lv], 2, 'V'));
+  set('odo', unit(t[T.odo], 0, 'km'));
+  [['ptmax', 1, '°C'], ['ptmin', 1, '°C'], ['coolant', 1, '°C'], ['ambient', 1, '°C'], ['regen', 0, 'kW'],
+   ['discharge', 0, 'kW'], ['kwhin', 1, 'kWh'], ['kwhout', 1, 'kWh'], ['dcdcv', 2, 'V'], ['dcdca', 1, 'A'],
+   ['lva', 2, 'A'], ['range', 0, 'km'], ['whkm', 0, 'Wh/km']].forEach(([id, d, u]) => set(id, unit(t[T[id]], d, u)));
+
+  set('pedal', num(t[T.pedal]));
+  $('pedalbar').style.width = clamp(t[T.pedal] ?? 0, 0, 100) + '%';
+  set('front', num(t[T.front], 1));
+  set('rear', num(t[T.rear], 1));
+  if (s.g) {
+    $('dot').setAttribute('cx', clamp(s.g[0] * 112, -56, 56));
+    $('dot').setAttribute('cy', clamp(-s.g[1] * 112, -56, 56));
+  }
+  set('accel', s.g ? `x ${num(s.g[0], 2)}   y ${num(s.g[1], 2)}   z ${num(s.g[2], 2)} g` : '–');
+  set('fix', `${s.valid ? 'Position fix' : 'No position'}, ${s.sats} sats`);
+  set('pos', s.valid ? `${s.lat.toFixed(6)}, ${s.lon.toFixed(6)}` : '–');
+  set('gpsspeed', s.valid ? unit(s.kmh, 1, 'km/h') : '–');
+  set('time', s.valid ? new Date(s.time * 1000).toLocaleString('en-GB') : '–');
+
+  const load = bits === null ? null : bits / 5000;
+  set('load', num(load, 1));
+  $('loadbar').style.width = clamp(load ?? 0, 0, 100) + '%';
+  set('frames', num(s.frames));
+  set('errors', num(s.errors));
+  set('ids', s.ids.length);
+
+  set('card', s.card ? 'recording' : 'no card');
+  set('file', s.card ? `${s.file}, ${size(s.fileBytes)}` : '–');
+  const known = s.card && s.totalBytes > 0;
+  const percent = known ? 100 * (s.totalBytes - s.freeBytes) / s.totalBytes : 0;
+  set('used', known ? `${size(s.totalBytes - s.freeBytes)} (${num(percent, percent < 10 ? 1 : 0)} %)` : '–');
+  set('free', known ? size(s.freeBytes) : '–');
+  set('total', known ? size(s.totalBytes) : '–');
+  $('usedbar').style.width = percent + '%';
+  // one record is 18 bytes; below 512 MB old logs are deleted
+  set('hours', s.card && rate > 0 ? num(Math.max(0, (s.freeBytes - 536870912) / (rate * 18) / 3600)) + ' h at this bus load' : '–');
+  set('lost', s.card ? num(s.lost) : '–');
+  set('uptime', duration(s.uptime));
+  set('wake', s.wake);
+  set('chip', s.chip + ' °C');
+  set('version', s.version);
+  set('health', s.safe ? 'safe mode: reduced functions' : 'normal');
+  set('reset', resets[s.reset] ?? 'code ' + s.reset);
+  set('crashes', s.crashes);
+  set('sderrors', s.sdErrors);
+  set('canrestarts', s.canRestarts);
+  set('heap', num(s.minHeap / 1024) + ' KiB');
+  if (s.paused) { set('rec', 'Pause'); set('recsub', 'hold SW3 to resume'); set('card', 'paused, card can be removed'); }
+
+  set('homeip', s.homeIp ? 'connected, ' + s.homeIp : 'not connected');
+  set('mqtt', s.mqtt ? 'connected' : 'not connected');
+
+  formatButton.disabled = s.format === 1;
+  if (s.format) set('formatted', ['', 'Formatting, please wait …', 'Card formatted', 'Formatting failed. Is a card inserted?'][s.format]);
+
+  const kib = b => num(b / 1024) + ' KiB';
+  const meter = (id, part, whole) => { $(id).style.width = (whole ? clamp(100 * part / whole, 0, 100) : 0) + '%'; };
+  const ram = s.heapTotal - s.heapFree;
+  set('cpu', num(s.cpu) + ' %');
+  meter('cpubar', s.cpu, 100);
+  set('ramused', s.heapTotal ? `${kib(ram)} (${num(100 * ram / s.heapTotal)} %)` : '–');
+  set('ramfree', kib(s.heapFree));
+  meter('rambar', ram, s.heapTotal);
+  set('app', s.appSpace ? `${kib(s.appBytes)} (${num(100 * s.appBytes / s.appSpace)} %)` : '–');
+  set('appfree', s.appSpace ? kib(s.appSpace - s.appBytes) : '–');
+  meter('appbar', s.appBytes, s.appSpace);
+  set('flash', s.flashBytes ? num(s.flashBytes / 1048576) + ' MiB' : '–');
+
+  record('power', kw);
+  record('speed', speed);
+  record('rate', rate);
+  spark('sparkpower', history.power);
+  spark('sparkspeed', history.speed);
+  spark('sparkrate', history.rate);
+}
+
+async function tick() {
+  try {
+    const s = await (await fetch(location.hash === '#can' ? '/status?ids=1' : '/status', {cache: 'no-store', signal: AbortSignal.timeout(3000)})).json();
+    const now = performance.now();
+    const dt = prev ? (now - prev.at) / 1000 : 0;
+    // the counters are 32 bit and may wrap
+    const per = (n, old) => dt && old !== undefined ? Math.round(((n - old) >>> 0) / dt) : null;
+    s.rates = new Map(s.ids.map(([id, n]) => [id, per(n, prev?.ids.get(id))]));
+    s.ids.forEach(([id, , data]) => bytes(id, data, now));
+    last = s;
+    document.body.classList.add('online');
+    set('link', new Date().toLocaleTimeString('en-GB'));
+    show(s, per(s.frames, prev?.frames), per(s.bits, prev?.bits), now);
+    if (location.hash === '#can') table();
+    prev = {at: now, frames: s.frames, bits: s.bits, ids: new Map(s.ids.map(r => [r[0], r[1]]))};
+  } catch (e) {
+    console.log(e);
+    document.body.classList.remove('online');
+    set('link', 'no response');
+    prev = null;
+  }
+  setTimeout(tick, 1000);
+}
+tick();
+</script>
+</html>
