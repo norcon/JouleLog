@@ -31,6 +31,8 @@
 #include "sensors.h"
 #include "tesla.h"
 #include "timeutil.h"
+#include "trips.h"
+#include "tripstore.h"
 #include "web.h"
 
 #define BUFFER_BYTES   (112 * 1024)  // a bit over 1 s at full bus load
@@ -194,6 +196,8 @@ void app_main(void)
     bool card = logfile_open();
     uint32_t sd_errors = 0;
     if (!safe) web_start();
+    // after web_start, which sets up the flash storage
+    if (!safe) tripstore_load();
 #ifdef BENCH
     xTaskCreate(bench_task, "bench", 4096, NULL, 9, NULL);
 #endif
@@ -311,6 +315,12 @@ void app_main(void)
             cpu_since = now;
         }
 
+        if (now - last_web > 500000 && !safe) {
+            sensor_values_t where;
+            sensors_get(&where);
+            if (trips_update(now_ms(), where.valid ? where.unix_s : 0)) tripstore_save();
+        }
+
         if (now - last_web > 500000) {
             web_state_t w = { .frames = frames, .bus_errors = canbus_bus_errors(),
                               .lost = canbus_lost() + lost_buffer, .bits = bus_bits, .card = card,
@@ -408,6 +418,7 @@ void app_main(void)
         if (web_restart_requested() || ota_restart_requested()) {
             // saving settings shows that the new firmware works
             if (unproven && web_restart_requested()) esp_ota_mark_app_valid_cancel_rollback();
+            if (!safe && trips_finish(now_ms())) tripstore_save();
             if (card && fill >= sizeof(record_t)) logfile_write(chunk, fill - fill % sizeof(record_t));
             logfile_close();
             canbus_stop();
@@ -456,6 +467,7 @@ void app_main(void)
         if (idle) {
             if (card && fill >= sizeof(record_t)) logfile_write(chunk, fill - fill % sizeof(record_t));
             logfile_close();
+            if (!safe && trips_finish(now_ms())) tripstore_save();
             go_to_sleep();
         }
     }

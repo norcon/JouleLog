@@ -18,6 +18,7 @@
 #include "password.h"
 #include "settings.h"
 #include "tesla.h"
+#include "tripstore.h"
 #include "web.h"
 
 #define IDS  2048  // all 11 bit IDs
@@ -143,6 +144,26 @@ static esp_err_t status_get(httpd_req_t *req)
     }
     n += snprintf(buf + n, sizeof buf - n, "]}");
     if (httpd_resp_send_chunk(req, buf, n) != ESP_OK) return ESP_FAIL;
+    return httpd_resp_send_chunk(req, NULL, 0);
+}
+
+static esp_err_t trips_get(httpd_req_t *req)
+{
+    trip_t list[TRIPS_KEPT];
+    int count = tripstore_list(list, TRIPS_KEPT);
+    httpd_resp_set_type(req, "application/json");
+    if (httpd_resp_send_chunk(req, "[", 1) != ESP_OK) return ESP_FAIL;
+    for (int i = 0; i < count; i++) {
+        const trip_t *t = &list[i];
+        char row[200];
+        int n = snprintf(row, sizeof row,
+                         "%s{\"kind\":%d,\"start\":%" PRIu32 ",\"s\":%" PRIu32 ",\"km\":%.1f,"
+                         "\"out\":%.2f,\"in\":%.2f,\"soc0\":%.0f,\"soc1\":%.0f}",
+                         i ? "," : "", t->kind, t->start, t->seconds, t->km, t->kwh_out, t->kwh_in,
+                         t->soc_start, t->soc_end);
+        if (httpd_resp_send_chunk(req, row, n) != ESP_OK) return ESP_FAIL;
+    }
+    if (httpd_resp_send_chunk(req, "]", 1) != ESP_OK) return ESP_FAIL;
     return httpd_resp_send_chunk(req, NULL, 0);
 }
 
@@ -281,10 +302,12 @@ static void start_task(void *arg)
     httpd_config_t hc = HTTPD_DEFAULT_CONFIG();
     hc.stack_size = 8192;
     hc.lru_purge_enable = true;
+    hc.max_uri_handlers = 12;
     TRY(httpd_start(&server, &hc));
     const httpd_uri_t routes[] = {
         { .uri = "/", .method = HTTP_GET, .handler = page_get },
         { .uri = "/status", .method = HTTP_GET, .handler = status_get },
+        { .uri = "/trips", .method = HTTP_GET, .handler = trips_get },
         { .uri = "/config", .method = HTTP_GET, .handler = config_get },
         { .uri = "/config", .method = HTTP_POST, .handler = config_post },
         { .uri = "/format", .method = HTTP_POST, .handler = format_post },

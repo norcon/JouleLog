@@ -28,7 +28,7 @@ int main(void)
     assert(settings_from_form(&s, "ssid=home&pass=&host=x&port=0&user=&mqttpass="));
     assert(!strcmp(s.host, "10.0.0.3"));
 
-    char topic[96], json[1536];
+    char topic[96], json[2048];
     for (int i = 0; i < HA_SENSORS; i++) {
         ha_config(topic, sizeof topic, json, 768, i, "joulelog_abcdef");
         printf("%s\n%s\n", topic, json);

@@ -5,6 +5,7 @@
  * MIT License, Copyright (c) 2019 Josh Wardell. License texts: ../../THIRD_PARTY.md
  */
 #include <stdbool.h>
+#include <stdint.h>
 #include <string.h>
 
 #include "tesla.h"
@@ -50,6 +51,22 @@ static const signal_t signals[] = {
     { 0x252, T_MAX_DISCHARGE, 16, 16, false, 0, 0, 0.013f,         0,     0,     800 },
     { 0x33A, T_RANGE_KM,       0, 10, false, 0, 0, 1.609344f,      0,     0,     960 },
     { 0x33A, T_WH_KM,         10, 10, false, 0, 0, 0.621371f,      0,    10,     600 },
+    { 0x392, T_NEW_KWH,       40, 10, false, 8, 1, 0.1f,           0,    10,     102.2f },
+    { 0x492, T_SOH,            0, 10, false, 0, 0, 0.1f,           0,    30,     100 },
+    { 0x3F2, T_AC_KWH,         8, 32, false, 4, 0, 0.001f,         0,     0, 1000000 },
+    { 0x3F2, T_DC_KWH,         8, 32, false, 4, 1, 0.001f,         0,     0, 1000000 },
+    { 0x3F2, T_REGEN_KWH,      8, 32, false, 4, 2, 0.001f,         0,     0, 1000000 },
+    { 0x3F2, T_DRIVE_KWH,      8, 32, false, 4, 3, 0.001f,         0,     0, 1000000 },
+    { 0x32A, T_CHG_MIN,       16, 12, false, 0, 0, 1,              0,     0,    4094 },
+    { 0x32A, T_ISO_KOHM,       6, 10, false, 0, 0, 10,             0,     0,   10000 },
+    { 0x13D, T_CHG_TYPE,      40,  2, false, 0, 0, 1,              0,     0,       2 },
+    { 0x21D, T_AC_STATE,      52,  3, false, 0, 0, 1,              0,     0,       6 },
+    { 0x472, T_AC_KW,          0,  8, false, 0, 0, 0.1f,           0,     0,      25 },
+    { 0x292, T_CHG_CAP_KW,    48, 16, false, 0, 0, 0.05f,          0,     0,    1000 },
+    { 0x7D5, T_STATOR_1,      32,  8, false, 8, 64, 1,           -40,   -39,     214 },
+    { 0x7D5, T_STATOR_2,      40,  8, false, 8, 64, 1,           -40,   -39,     214 },
+    { 0x118, T_BRAKE,         19,  2, false, 0, 0, 1,              0,     0,       1 },
+    { 0x212, T_HV_STATE,      61,  3, false, 0, 0, 1,              0,     0,       6 },
 };
 
 static struct {
@@ -89,9 +106,35 @@ void tesla_frame(uint32_t id, const uint8_t *data, uint8_t len, uint32_t now_ms)
     }
 }
 
+void tesla_set(int index, float value) { store(index, value, 0); }
+
+// some battery values come in pages that repeat only every few seconds, or even less often
+static uint32_t lifetime_ms(int index)
+{
+    if (index >= T_TRIP_KM) return UINT32_MAX;
+    if (index == T_FULL_KWH || index == T_NEW_KWH || index == T_SOH
+        || (index >= T_AC_KWH && index <= T_DRIVE_KWH)) return 120000;
+    if (index == T_CHG_MIN || index == T_ISO_KOHM) return 15000;
+    if (index == T_REMAIN_KWH) return 15000;
+    return 5000;
+}
+
 int tesla_get(int index, uint32_t now_ms, float *value)
 {
-    if (!values[index].set || age_ms(now_ms, values[index].at) > 5000) return 0;
+    // own estimate, to compare with the value the car reports
+    if (index == T_SOH_CALC) {
+        float full, when_new;
+        if (!tesla_get(T_FULL_KWH, now_ms, &full) || !tesla_get(T_NEW_KWH, now_ms, &when_new)) return 0;
+        *value = full < when_new ? 100 * full / when_new : 100;
+        return 1;
+    }
+    if (index == T_CELL_DIFF) {
+        float high, low;
+        if (!tesla_get(T_CELL_MAX, now_ms, &high) || !tesla_get(T_CELL_MIN, now_ms, &low)) return 0;
+        *value = (high - low) * 1000;
+        return 1;
+    }
+    if (!values[index].set || age_ms(now_ms, values[index].at) > lifetime_ms(index)) return 0;
     *value = values[index].value;
     return 1;
 }

@@ -85,6 +85,9 @@ to a computer.
 - Tab **Setup**: enter home Wi-Fi (WPA2 or WPA3, no enterprise login) and MQTT broker. This is
   only possible on the device's own Wi-Fi. The sensors appear in Home Assistant through MQTT
   discovery.
+- Tabs **Drive** and **Battery** also list the last trips and charging sessions (20 records in
+  total). They are computed from the odometer and energy counters of the car. A record is closed
+  2 minutes after parking (charging: 1 minute after it ends) or when the device goes to sleep.
 - Tab **System**: card usage, load, stability, firmware update, format the card (tap twice, erases
   everything)
 - Hold SW3 for two seconds to pause logging (before removing the card), again to resume

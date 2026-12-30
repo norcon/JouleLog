@@ -36,6 +36,28 @@ static const struct {
     [T_MAX_DISCHARGE] = { "max_discharge", "Discharge power max", "kW", "power", 0 },
     [T_RANGE_KM] = { "range_km", "Rated range", "km", "distance", 0 },
     [T_WH_KM] = { "wh_km", "Consumption", "Wh/km", NULL, 0 },
+    [T_NEW_KWH] = { "new_kwh", "Capacity when new", "kWh", "energy_storage", 1 },
+    [T_SOH] = { "soh", "SOH", "%", NULL, 1 },
+    [T_SOH_CALC] = { "soh_calc", "SOH (calculated)", "%", NULL, 1 },
+    [T_CELL_DIFF] = { "cell_diff", "Cell voltage difference", "mV", "voltage", 0 },
+    [T_AC_KWH] = { "ac_kwh", "Charged on AC", "kWh", "energy", 1 },
+    [T_DC_KWH] = { "dc_kwh", "Charged on DC", "kWh", "energy", 1 },
+    [T_REGEN_KWH] = { "regen_kwh", "Recuperated", "kWh", "energy", 1 },
+    [T_DRIVE_KWH] = { "drive_kwh", "Used for driving", "kWh", "energy", 1 },
+    [T_CHG_MIN] = { "charge_left", "Time to full charge", "min", "duration", 0 },
+    [T_ISO_KOHM] = { "isolation", "Isolation resistance", "kΩ", NULL, 0 },
+    [T_CHG_TYPE] = { "charger", "Charger", NULL, NULL, 0 },
+    [T_AC_STATE] = { "ac_state", "AC charging state", NULL, NULL, 0 },
+    [T_AC_KW] = { "ac_kw", "AC charging power", "kW", "power", 1 },
+    [T_CHG_CAP_KW] = { "charge_cap_kw", "Charging power possible", "kW", "power", 0 },
+    [T_STATOR_1] = { "stator_1", "Rear motor temperature 1", "°C", "temperature", 0 },
+    [T_STATOR_2] = { "stator_2", "Rear motor temperature 2", "°C", "temperature", 0 },
+    [T_BRAKE] = { "brake", "Brake pedal", NULL, NULL, 0 },
+    [T_HV_STATE] = { "hv_state", "High voltage system", NULL, NULL, 0 },
+    [T_TRIP_KM] = { "trip_km", "Last trip distance", "km", "distance", 1 },
+    [T_TRIP_KWH] = { "trip_kwh", "Last trip energy", "kWh", NULL, 2 },
+    [T_TRIP_PER100] = { "trip_per100", "Last trip consumption", "kWh/100 km", NULL, 1 },
+    [T_LASTCHG_KWH] = { "last_charge_kwh", "Last charge", "kWh", NULL, 2 },
 };
 
 void ha_config(char *topic, size_t topic_size, char *json, size_t size, int i, const char *id)
@@ -53,22 +75,42 @@ void ha_config(char *topic, size_t topic_size, char *json, size_t size, int i, c
     if (sensors[i].device_class && n < (int)size)
         n += snprintf(json + n, size - n, ",\"device_class\":\"%s\"", sensors[i].device_class);
     // running totals, so the Home Assistant energy dashboard can use them
-    if ((i == T_KWH_OUT || i == T_KWH_IN) && n < (int)size)
+    if ((i == T_KWH_OUT || i == T_KWH_IN || (i >= T_AC_KWH && i <= T_DRIVE_KWH)) && n < (int)size)
         n += snprintf(json + n, size - n, ",\"state_class\":\"total_increasing\"");
     if (n < (int)size) snprintf(json + n, size - n, "}");
 }
 
+// states that are sent as text
+static const char *text_of(int i, int v)
+{
+    static const char *const gears[] = { "?", "P", "R", "N", "D" };
+    static const char *const chargers[] = { "none", "DC", "AC" };
+    static const char *const ac[] = { "inactive", "blocked", "standby", "charging", "charger shut down",
+                                      "vehicle shut down", "fault" };
+    static const char *const hv[] = { "off", "coming up", "going down", "driving", "charging",
+                                      "DC charging", "on" };
+    static const char *const brake[] = { "released", "pressed" };
+#define PICK(list) (v >= 0 && v < (int)(sizeof list / sizeof *list) ? list[v] : "?")
+    switch (i) {
+    case T_GEAR: return PICK(gears);
+    case T_CHG_TYPE: return PICK(chargers);
+    case T_AC_STATE: return PICK(ac);
+    case T_HV_STATE: return PICK(hv);
+    case T_BRAKE: return PICK(brake);
+    default: return NULL;
+    }
+#undef PICK
+}
+
 void ha_state(char *json, size_t size, const bool *known, const float *values)
 {
-    static const char *gears[] = { "?", "P", "R", "N", "D" };
     int n = snprintf(json, size, "{");
     const char *sep = "";
     for (int i = 0; i < HA_SENSORS && n < (int)size - 48; i++) {
         if (!known[i]) continue;
-        if (i == T_GEAR) {
-            int g = (int)values[i];
-            n += snprintf(json + n, size - n, "%s\"%s\":\"%s\"", sep, sensors[i].key,
-                          gears[g >= 1 && g <= 4 ? g : 0]);
+        const char *text = text_of(i, (int)values[i]);
+        if (text) {
+            n += snprintf(json + n, size - n, "%s\"%s\":\"%s\"", sep, sensors[i].key, text);
         } else {
             n += snprintf(json + n, size - n, "%s\"%s\":%.*f", sep, sensors[i].key,
                           sensors[i].digits, values[i]);

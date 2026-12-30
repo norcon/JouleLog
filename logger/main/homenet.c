@@ -102,7 +102,7 @@ static void publish_values(void)
         }
         any |= known[i];
     }
-    char topic[64], json[1536];
+    char topic[64], json[2048];
     if (any) {
         ha_state(json, sizeof json, known, last);
         snprintf(topic, sizeof topic, "joulelog/%s/state", id);
@@ -142,8 +142,8 @@ void homenet_run(const settings_t *c, const uint8_t *mac)
                 .credentials = { .username = cfg.user[0] ? cfg.user : NULL, .client_id = id,
                                  .authentication.password = cfg.mqtt_pass[0] ? cfg.mqtt_pass : NULL },
                 .session.last_will = { .topic = status_topic, .msg = "offline", .retain = 1 },
-                .buffer.size = 2048,
-                .outbox.limit = 32 * 1024,
+                .buffer.size = 3072,
+                .outbox.limit = 48 * 1024,
                 .network.timeout_ms = 3000,  // does not block until the watchdog fires when going to sleep
             };
             mqtt = esp_mqtt_client_init(&mc);

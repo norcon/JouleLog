@@ -3,6 +3,7 @@
 
 #include "tesla.h"
 #include "timeutil.h"
+#include "trips.h"
 #include "version.h"
 
 int main(void)
@@ -16,6 +17,52 @@ int main(void)
     assert(tesla_get(T_SOC, 2000, &v));       // newer than "now" is not stale
     assert(tesla_get(T_SOC, 7001, &v));
     assert(!tesla_get(T_SOC, 7002, &v));
+    // full pack 60.0 kWh (0x352 page 0), new 75.0 kWh (0x392 page 1), car reports 82.5 % (0x492)
+    const unsigned char full[8] = { 0, 0, 0xB8, 0x0B };
+    const unsigned char when_new[8] = { 1, 0, 0, 0, 0, 0xEE, 0x02 };
+    const unsigned char soh[8] = { 0x39, 0x03 };
+    tesla_frame(0x352, full, 8, 10000);
+    tesla_frame(0x392, when_new, 8, 10000);
+    tesla_frame(0x492, soh, 8, 10000);
+    assert(tesla_get(T_FULL_KWH, 40000, &v) && v > 59.9f && v < 60.1f);
+    assert(tesla_get(T_NEW_KWH, 40000, &v) && v > 74.9f && v < 75.1f);
+    assert(tesla_get(T_SOH, 40000, &v) && v > 82.4f && v < 82.6f);
+    assert(tesla_get(T_SOH_CALC, 40000, &v) && v > 79.9f && v < 80.1f);
+    assert(!tesla_get(T_SOH_CALC, 200000, &v));
+    // a trip: 10 km, 2.0 kWh out, 0.5 kWh back
+    unsigned char odo[8] = { 0 }, energy[8] = { 0 }, gear_d[8] = { 0, 0, 4 << 5 }, gear_p[8] = { 0, 0, 1 << 5 };
+    #define PUT32(p, x) do { unsigned u = (x); for (int k = 0; k < 4; k++) (p)[k] = u >> (8 * k); } while (0)
+    uint32_t t = 500000;
+    PUT32(odo, 1000000); PUT32(energy, 50000); PUT32(energy + 4, 40000);
+    tesla_frame(0x3B6, odo, 8, t); tesla_frame(0x3D2, energy, 8, t); tesla_frame(0x118, gear_d, 8, t);
+    assert(!trips_update(t, 1000));
+    t += 600000;
+    PUT32(odo, 1010000); PUT32(energy, 52000); PUT32(energy + 4, 40500);
+    tesla_frame(0x3B6, odo, 8, t); tesla_frame(0x3D2, energy, 8, t); tesla_frame(0x118, gear_d, 8, t);
+    assert(!trips_update(t, 1600));
+    tesla_frame(0x118, gear_p, 8, t + 1000);
+    assert(!trips_update(t + 1000, 1601));
+    assert(trips_update(t + 130000, 1730));
+    trip_t r[TRIPS_KEPT];
+    assert(trips_list(r, TRIPS_KEPT) == 1 && r[0].kind == TRIP_DRIVE && r[0].start == 1000 && r[0].seconds == 600);
+    assert(r[0].km > 9.99f && r[0].km < 10.01f && r[0].kwh_out > 1.99f && r[0].kwh_in < 0.51f);
+    assert(tesla_get(T_TRIP_PER100, t + 9000000, &v) && v > 14.9f && v < 15.1f);
+
+    // an AC charge of 3 kWh, closed because the device goes to sleep
+    unsigned char hv[8] = { 0, 0, 0, 0, 0, 0, 0, 4 << 5 }, type[8] = { 0, 0, 0, 0, 0, 2 };
+    t += 1000000;
+    tesla_frame(0x212, hv, 8, t); tesla_frame(0x13D, type, 8, t);
+    assert(!trips_update(t, 0));
+    PUT32(energy + 4, 43500);
+    tesla_frame(0x3D2, energy, 8, t + 1000); tesla_frame(0x212, hv, 8, t + 1000);
+    assert(!trips_update(t + 1000, 0));
+    assert(trips_finish(t + 2000));
+    assert(trips_list(r, TRIPS_KEPT) == 2 && r[0].kind == TRIP_CHARGE_AC && r[0].start == 0);
+    assert(r[0].kwh_in > 2.99f && r[0].kwh_in < 3.01f && r[1].kind == TRIP_DRIVE);
+    // restored records bring back the values of the last trip and charge
+    trips_restore(r, 2);
+    assert(tesla_get(T_LASTCHG_KWH, 0, &v) && v > 2.99f);
+    assert(tesla_get(T_TRIP_KM, 0, &v) && v > 9.99f);
     assert(version_newer("0.13.1", "0.13.0"));
     assert(version_newer("0.100.0", "0.99.9"));
     assert(!version_newer("0.13.0", "0.13.0"));
