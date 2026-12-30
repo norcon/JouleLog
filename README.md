@@ -2,7 +2,8 @@
 
 CAN logger firmware for Tesla Model 3. It runs on the hardware of the
 [Teaky](https://github.com/teaky-project/teaky) data logger (V5, ESP32-C6). It listens to the car's CAN bus, records the frames to an SD card
-and shows decoded values on a web page and in Home Assistant.
+and shows decoded values on a web page and in Home Assistant. New versions can be installed over the
+air from the web page.
 
 This is a private project. It is not affiliated with or endorsed by Tesla or the Teaky project.
 
@@ -84,7 +85,8 @@ to a computer.
 - Tab **Setup**: enter home Wi-Fi (WPA2 or WPA3, no enterprise login) and MQTT broker. This is
   only possible on the device's own Wi-Fi. The sensors appear in Home Assistant through MQTT
   discovery.
-- Tab **System**: card usage, load, stability, format the card (tap twice, erases everything)
+- Tab **System**: card usage, load, stability, firmware update, format the card (tap twice, erases
+  everything)
 - Hold SW3 for two seconds to pause logging (before removing the card), again to resume
 - LED: short flash every 2 s = logging, fast blinking = no card
 
@@ -102,7 +104,9 @@ the device's logs.
 ## Behaviour
 
 - Bus quiet for 60 s: deep sleep, CAN traffic wakes it up
-- 15 s watchdog; after 3 crashes in a row safe mode (CAN and card only)
+- 15 s watchdog; after 3 crashes in a row safe mode (CAN and card only, no web page and therefore
+  no updates over the air)
+- Logging pauses while an update is installed
 - SD error: remount the card, start a new file
 - GPS silent for 30 s: power cycle the receiver
 - Wi-Fi, GPS or sensor errors do not stop logging
