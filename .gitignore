@@ -8,5 +8,6 @@ logger/main/secrets.h
 *.JLG
 *.jlg
 *.csv
+!logger/partitions.csv
 *.log
 .DS_Store

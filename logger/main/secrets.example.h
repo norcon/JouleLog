@@ -1,5 +1,4 @@
 #pragma once
-// Copy to secrets.h and set your own password (8 to 63 characters).
-#define AP_PASSWORD ""
-
-_Static_assert(sizeof AP_PASSWORD > 8, "set the Wi-Fi password in secrets.h");
+// Optional. Copy to secrets.h to choose the password of the JouleLog Wi-Fi (8 to 63 characters)
+// for the first start. Without this file a random one is generated and printed on the console.
+#define AP_PASSWORD "change-me-please"

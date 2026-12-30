@@ -181,6 +181,14 @@ nav a.on{color:var(--accent);background:#38d6c418}
   <div class="row"><span>Woken by</span><b id="wake">–</b></div>
   <div class="row"><span>Chip temperature</span><b id="chip">–</b></div>
   <div class="row"><span>Firmware</span><b id="version">–</b></div></div>
+ <div class="card wide"><h2>Firmware update</h2>
+  <div class="row"><span>Latest release</span><b id="latest">–</b></div>
+  <button type="button" id="check">Check for update</button>
+  <button type="button" id="install" hidden>Install</button>
+  <div class="note" id="otanote"></div>
+  <label>Or install a file (only on the JouleLog Wi-Fi)<input type="file" id="fwfile" accept=".bin"></label>
+  <button type="button" id="upload" disabled>Upload and install</button>
+  <div class="note" id="uploadnote"></div></div>
  <div class="card wide"><h2>Stability</h2>
   <div class="row"><span>Status</span><b id="health">–</b></div>
   <div class="row"><span>Last start</span><b id="reset">–</b></div>
@@ -203,6 +211,8 @@ nav a.on{color:var(--accent);background:#38d6c418}
   <label>Port<input name="port" type="number" min="1" max="65535" value="1883" inputmode="numeric"></label>
   <label>User<input name="user" maxlength="64" autocomplete="off" autocapitalize="none" autocorrect="off"></label>
   <label>Password<input name="mqttpass" type="password" maxlength="64" autocomplete="off"></label>
+  <h2>JouleLog Wi-Fi</h2>
+  <label>New password<input name="appass" type="password" minlength="8" maxlength="63" placeholder="unchanged" autocomplete="new-password"></label>
   <button id="save" disabled>Save and restart</button>
   <div class="note" id="saved"></div>
  </form>
@@ -301,6 +311,35 @@ formatButton.addEventListener('click', async () => {
   } catch (e) {
     set('formatted', 'No response');
   }
+});
+
+// updates: states as in ota.h
+const otaText = ['', 'Checking …', 'Up to date', 'A new version is available', 'Installing, keep the power on …',
+                 'Installed, restarting …', 'Check or download failed. Is the home Wi-Fi connected to the internet?'];
+let checked = false, uploading = false;
+async function ota(what) {
+  try {
+    const r = await fetch('/ota/' + what, {method: 'POST', headers: {'X-JouleLog': 'update'}});
+    if (!r.ok) set('otanote', await r.text());
+  } catch (e) {
+    set('otanote', 'No response');
+  }
+}
+$('check').addEventListener('click', () => ota('check'));
+$('install').addEventListener('click', () => ota('install'));
+$('fwfile').addEventListener('change', () => { $('upload').disabled = !$('fwfile').files.length || uploading; });
+$('upload').addEventListener('click', () => {
+  // XMLHttpRequest, because fetch does not report upload progress
+  const x = new XMLHttpRequest();
+  const done = text => { uploading = false; $('upload').disabled = false; set('uploadnote', text); };
+  x.open('POST', '/update');
+  x.setRequestHeader('X-JouleLog', 'update');
+  x.upload.onprogress = e => set('uploadnote', `Uploading ${Math.round(100 * e.loaded / e.total)} %`);
+  x.onload = () => done(x.responseText);
+  x.onerror = () => done('Upload failed');
+  uploading = true;
+  $('upload').disabled = true;
+  x.send($('fwfile').files[0]);
 });
 
 addEventListener('hashchange', tabs);
@@ -432,6 +471,17 @@ function show(s, rate, bits, now) {
   set('canrestarts', s.canRestarts);
   set('heap', num(s.minHeap / 1024) + ' KiB');
   if (s.paused) { set('rec', 'Pause'); set('recsub', 'hold SW3 to resume'); set('card', 'paused, card can be removed'); }
+
+  // look for a new release once, as soon as the tab is open and the home network is there
+  if (!checked && s.homeIp && location.hash === '#system') {
+    checked = true;
+    ota('check');
+  }
+  set('latest', s.latest || '–');
+  $('install').hidden = s.ota !== 3;
+  $('install').textContent = 'Install ' + s.latest;
+  $('check').disabled = s.ota === 1 || s.ota === 4 || s.ota === 5;
+  set('otanote', s.ota === 4 ? `${otaText[4]} ${s.progress} %` : otaText[s.ota]);
 
   set('homeip', s.homeIp ? 'connected, ' + s.homeIp : 'not connected');
   set('mqtt', s.mqtt ? 'connected' : 'not connected');

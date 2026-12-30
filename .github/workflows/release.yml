@@ -1,0 +1,35 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check version and release notes
+        run: |
+          grep -qF "set(PROJECT_VER \"${GITHUB_REF_NAME#v}\")" logger/CMakeLists.txt
+          test -f "docs/releases/$GITHUB_REF_NAME.md"
+      - name: Host checks
+        run: tools/test.sh
+      - name: Build
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v5.5.7
+          target: esp32c6
+          path: logger
+          command: idf.py build && idf.py merge-bin -o joulelog-full.bin
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME"
+          logger/build/joulelog.bin logger/build/joulelog-full.bin LICENSE THIRD_PARTY.md
+          --title "JouleLog $GITHUB_REF_NAME"
+          --notes-file "docs/releases/$GITHUB_REF_NAME.md"

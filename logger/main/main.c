@@ -25,6 +25,7 @@
 #include "health.h"
 #include "homenet.h"
 #include "logfile.h"
+#include "ota.h"
 #include "pins.h"
 #include "record.h"
 #include "sensors.h"
@@ -225,8 +226,16 @@ void app_main(void)
     bool paused = false, handled = false;
     int64_t usb_seen = start;
 
+    // a freshly installed firmware has to prove itself, or the old one comes back
+    esp_ota_img_states_t ota_state;
+    bool unproven = app && esp_ota_get_state_partition(app, &ota_state) == ESP_OK
+                    && ota_state == ESP_OTA_IMG_PENDING_VERIFY;
+    if (unproven) printf("new firmware, on probation for %d s\n", STABLE_S);
+
     for (;;) {
         esp_task_wdt_reset();
+        // no logging during an update: writing the flash stalls everything
+        bool updating = ota_busy();
         size_t got = 0;
         uint8_t *p = xRingbufferReceiveUpTo(ring, &got, pdMS_TO_TICKS(50), CHUNK_BYTES - fill);
         if (p) {
@@ -256,7 +265,14 @@ void app_main(void)
             card = false;
             last_retry = now;
         }
-        if (!card && !paused && now - last_retry > retry_ms * 1000LL) {
+        if (updating && card) {
+            if (fill >= sizeof(record_t)) logfile_write(chunk, fill - fill % sizeof(record_t));
+            logfile_close();
+            card = false;
+            drop_records(chunk, &fill);
+            retry_ms = 1000;
+        }
+        if (!card && !paused && !updating && now - last_retry > retry_ms * 1000LL) {
             card = logfile_open();
             // without a card retry less often, at most once a minute
             retry_ms = card ? 10000 : (retry_ms < 60000 ? retry_ms * 2 : 60000);
@@ -269,7 +285,14 @@ void app_main(void)
             blink();
         }
 
-        if (now - start > STABLE_S * 1000000LL) health_stable();
+        if (now - start > STABLE_S * 1000000LL) {
+            health_stable();
+            if (unproven) {
+                esp_ota_mark_app_valid_cancel_rollback();
+                unproven = false;
+                printf("new firmware confirmed\n");
+            }
+        }
 
         int idle_s = (int)(age_ms(now_ms(), last_frame_ms) / 1000);
         bool woken = cause == ESP_SLEEP_WAKEUP_EXT1 || cause == ESP_SLEEP_WAKEUP_TIMER;
@@ -381,8 +404,10 @@ void app_main(void)
             continue;
         }
 
-        // restart cleanly after the settings were saved
-        if (web_restart_requested()) {
+        // restart cleanly after the settings were saved or an update was installed
+        if (web_restart_requested() || ota_restart_requested()) {
+            // saving settings shows that the new firmware works
+            if (unproven && web_restart_requested()) esp_ota_mark_app_valid_cancel_rollback();
             if (card && fill >= sizeof(record_t)) logfile_write(chunk, fill - fill % sizeof(record_t));
             logfile_close();
             canbus_stop();
@@ -390,7 +415,7 @@ void app_main(void)
             esp_restart();
         }
 
-        bool idle = idle_s >= limit && !usb;
+        bool idle = idle_s >= limit && !usb && !updating && !unproven;
 #ifdef SLEEPTEST
         idle = now - start > 8000000;
 #endif

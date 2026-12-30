@@ -25,7 +25,13 @@ static void on_wifi(void *arg, esp_event_base_t base, int32_t event, void *data)
     if (base == IP_EVENT && event == IP_EVENT_STA_GOT_IP) {
         address = ((ip_event_got_ip_t *)data)->ip_info.ip.addr;
         wifi_up = true;
+        printf("home Wi-Fi connected, page http://" IPSTR "/\n", IP2STR(&((ip_event_got_ip_t *)data)->ip_info.ip));
     } else if (base == WIFI_EVENT && event == WIFI_EVENT_STA_DISCONNECTED) {
+        // once per reason, the retries would repeat it
+        static uint8_t reported;
+        uint8_t reason = ((wifi_event_sta_disconnected_t *)data)->reason;
+        if (reason != reported) printf("home Wi-Fi not connected, reason %u\n", reason);
+        reported = reason;
         wifi_up = false;
         address = 0;
     }

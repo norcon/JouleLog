@@ -21,6 +21,8 @@ Experimental. **Not yet tried in a car.**
 | Decoding of vehicle values | only checked against DBC files |
 | SD card logging and formatting | untested |
 | Home Wi-Fi and MQTT | untested |
+| Rollback of a crashing firmware | tested on the board |
+| Update from GitHub or by file upload | untested |
 | CAN reception and wake-up in the car | untested |
 
 ## Safety
@@ -33,6 +35,8 @@ Experimental. **Not yet tried in a car.**
 - Recordings, the status page and MQTT contain the GPS position. The status page can be read
   without a password from the home network, MQTT runs without TLS, and credentials are stored
   unencrypted in flash.
+- Anyone in the home network can start an update to the latest release. Updates are downloaded over
+  HTTPS from this repository and are not signed separately.
 
 ## Hardware
 
@@ -41,13 +45,31 @@ Experimental. **Not yet tried in a car.**
   vehicle CAN on pins 6 and 14
 - microSD card (FAT32)
 
+## Install
+
+Download `joulelog-full.bin` from the [latest release](https://github.com/norcon/JouleLog/releases/latest)
+and flash it once over USB with [esptool](https://docs.espressif.com/projects/esptool/) (this erases saved settings):
+
+    esptool.py --chip esp32c6 write_flash 0x0 joulelog-full.bin
+
+The password of the device's Wi-Fi is generated at the first start and printed on the serial console
+(115200 baud). It can be changed in the Setup tab.
+
+## Update
+
+With home Wi-Fi set up, open the **System** tab: the device looks for a newer release on GitHub,
+tap **Install**. This also works from the home network. Alternatively upload a `joulelog.bin` there,
+which is only possible on the device's own Wi-Fi. A new firmware has to run for 60 s, otherwise
+the previous one is started again at the next reset. This does not catch a version that runs
+stably but no longer connects; reflash over USB in that case.
+
 ## Build and flash
 
 Requires [ESP-IDF](https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32c6/get-started/)
 5.5 (developed with 5.5.7).
 
+    # optional: choose the Wi-Fi password for the first start
     cp logger/main/secrets.example.h logger/main/secrets.h
-    # set a Wi-Fi password in secrets.h
     . ./env.sh
     cd logger
     idf.py -p /dev/cu.usbmodem* flash monitor
@@ -85,6 +107,11 @@ the device's logs.
 - GPS silent for 30 s: power cycle the receiver
 - Wi-Fi, GPS or sensor errors do not stop logging
 - CAN RX stuck low: no wake-up by CAN, check again every 5 minutes
+
+## Release
+
+Set `PROJECT_VER` in `logger/CMakeLists.txt`, add `docs/releases/vX.Y.Z.md`, then push the tag
+`vX.Y.Z`. GitHub Actions builds the firmware and publishes the release.
 
 ## Development
 

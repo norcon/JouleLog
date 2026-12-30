@@ -14,10 +14,8 @@
 
 #include "form.h"
 #include "homenet.h"
-#if !__has_include("secrets.h")
-#error "secrets.h is missing: copy secrets.example.h to secrets.h and set a password"
-#endif
-#include "secrets.h"
+#include "ota.h"
+#include "password.h"
 #include "settings.h"
 #include "tesla.h"
 #include "web.h"
@@ -107,6 +105,10 @@ static esp_err_t status_get(httpd_req_t *req)
     char ip[16];
     bool mqtt = homenet_status(ip, sizeof ip);
     n += snprintf(buf + n, sizeof buf - n, ",\"homeIp\":\"%s\",\"mqtt\":%s,\"format\":%d", ip, mqtt ? "true" : "false", format_state);
+    ota_status_t ota;
+    ota_status(&ota);
+    n += snprintf(buf + n, sizeof buf - n, ",\"ota\":%d,\"latest\":\"%s\",\"progress\":%d",
+                  ota.state, ota.latest, ota.percent);
     n += snprintf(buf + n, sizeof buf - n, ",\"totalBytes\":%llu", (unsigned long long)st.total_bytes);
     n += snprintf(buf + n, sizeof buf - n,
                   ",\"heapFree\":%" PRIu32 ",\"heapTotal\":%" PRIu32 ",\"appBytes\":%" PRIu32
@@ -198,7 +200,13 @@ static esp_err_t config_post(httpd_req_t *req)
     settings_t c;
     settings_load(&c);
     const char *error = settings_from_form(&c, body);
+    // empty or missing: the password of our own Wi-Fi stays as it is
+    char ap[65] = "";
+    if (!error && strstr(body, "appass=") && !form_field(body, "appass", ap, sizeof ap))
+        error = "Invalid JouleLog password";
+    if (!error && ap[0] && !password_valid(ap)) error = "JouleLog password needs 8 to 63 characters";
     if (!error && !settings_save(&c)) error = "Saving failed";
+    if (!error && ap[0] && !password_save(ap)) error = "Saving failed";
     if (error) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, error);
     httpd_resp_sendstr(req, "Saved, JouleLog is restarting");
     restart_requested = true;
@@ -214,6 +222,32 @@ static esp_err_t format_post(httpd_req_t *req)
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Confirmation missing");
     format_state = 1;
     return httpd_resp_sendstr(req, "Formatting started");
+}
+
+// the custom header keeps other web pages from triggering an update
+static bool confirmed(httpd_req_t *req)
+{
+    char value[16];
+    return httpd_req_get_hdr_value_str(req, "X-JouleLog", value, sizeof value) == ESP_OK && !strcmp(value, "update");
+}
+
+// from the home network too: the source is fixed, only our own releases can be installed
+static esp_err_t ota_post(httpd_req_t *req)
+{
+    if (!confirmed(req)) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Confirmation missing");
+    bool install = req->user_ctx != NULL;
+    if (!ota_start(install)) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Update already running");
+    return httpd_resp_sendstr(req, "Started");
+}
+
+// an uploaded file can be anything, so only via the device's own Wi-Fi
+static esp_err_t upload_post(httpd_req_t *req)
+{
+    if (!from_own_ap(req)) return refuse(req);
+    if (!confirmed(req)) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Confirmation missing");
+    const char *error = ota_upload(req);
+    if (error) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, error);
+    return httpd_resp_sendstr(req, "Installed, JouleLog is restarting");
 }
 
 #define TRY(call) do { esp_err_t e = (call); if (e != ESP_OK) { \
@@ -232,11 +266,12 @@ static void start_task(void *arg)
     settings_load(&c);
     bool home = c.ssid[0];
     uint8_t mac[6];
-    wifi_config_t cfg = { .ap = { .password = AP_PASSWORD, .channel = 6, .max_connection = 2,
+    wifi_config_t cfg = { .ap = { .channel = 6, .max_connection = 2,
                                   .authmode = WIFI_AUTH_WPA2_PSK } };
     TRY(esp_wifi_set_mode(home ? WIFI_MODE_APSTA : WIFI_MODE_AP));
     TRY(esp_wifi_get_mac(WIFI_IF_AP, mac));
     cfg.ap.ssid_len = snprintf((char *)cfg.ap.ssid, sizeof cfg.ap.ssid, "joulelog-%02x%02x", mac[4], mac[5]);
+    password_load((char *)cfg.ap.password, sizeof cfg.ap.password);
     TRY(esp_wifi_set_config(WIFI_IF_AP, &cfg));
     // set up the home network before starting; a failure there keeps our own AP
     if (home) homenet_prepare(&c);
@@ -253,6 +288,9 @@ static void start_task(void *arg)
         { .uri = "/config", .method = HTTP_GET, .handler = config_get },
         { .uri = "/config", .method = HTTP_POST, .handler = config_post },
         { .uri = "/format", .method = HTTP_POST, .handler = format_post },
+        { .uri = "/ota/check", .method = HTTP_POST, .handler = ota_post },
+        { .uri = "/ota/install", .method = HTTP_POST, .handler = ota_post, .user_ctx = (void *)1 },
+        { .uri = "/update", .method = HTTP_POST, .handler = upload_post },
     };
     for (size_t i = 0; i < sizeof routes / sizeof *routes; i++)
         TRY(httpd_register_uri_handler(server, &routes[i]));
