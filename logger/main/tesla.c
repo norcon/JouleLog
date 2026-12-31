@@ -63,9 +63,10 @@ static const signal_t signals[] = {
     { 0x21D, T_AC_STATE,      52,  3, false, 0, 0, 1,              0,     0,       6 },
     { 0x472, T_AC_KW,          0,  8, false, 0, 0, 0.1f,           0,     0,      25 },
     { 0x292, T_CHG_CAP_KW,    48, 16, false, 0, 0, 0.05f,          0,     0,    1000 },
-    { 0x7D5, T_STATOR_1,      32,  8, false, 8, 64, 1,           -40,   -39,     214 },
-    { 0x7D5, T_STATOR_2,      40,  8, false, 8, 64, 1,           -40,   -39,     214 },
-    { 0x118, T_BRAKE,         19,  2, false, 0, 0, 1,              0,     0,       1 },
+    { 0x315, T_STATOR,        24,  8, false, 3, 0, 1,           -40,   -39,     214 },
+    { 0x315, T_INVERTER,      16,  8, false, 3, 0, 1,           -40,   -39,     214 },
+    // brake booster: 1 released, 2 pressed (the pedal state in 0x118 is always "invalid")
+    { 0x39D, T_BRAKE,         16,  2, false, 0, 0, 1,             -1,     0,       1 },
     { 0x212, T_HV_STATE,      61,  3, false, 0, 0, 1,              0,     0,       6 },
 };
 

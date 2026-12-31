@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "driver/gpio.h"
 #include "driver/temperature_sensor.h"
@@ -189,6 +190,10 @@ static void go_to_sleep(void)
 
 void app_main(void)
 {
+    // German time with daylight saving: file dates on the card are local time
+    setenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3", 1);
+    tzset();
+
     output(PIN_BUZZER, 1, GPIO_MODE_OUTPUT);
     output(PIN_SD_ON, 1, GPIO_MODE_OUTPUT);
     output(PIN_GNSS_ON, 1, GPIO_MODE_OUTPUT);

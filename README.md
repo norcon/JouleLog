@@ -109,7 +109,7 @@ to a computer.
 
 Creates a `.log` (candump, for SavvyCAN and python-can) and a `.csv` with position, speed and
 acceleration. File format: `logger/main/record.h`. Once GPS has the time, files on the card are
-dated (UTC).
+dated (German time).
 
 A new file starts after every wake-up and every 64 MB. Below 512 MB free (a tenth on small
 cards) the oldest own logs are deleted. If other files take up the space, this affects all of

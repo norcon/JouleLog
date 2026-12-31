@@ -153,8 +153,8 @@ nav a.on{color:var(--accent);background:#38d6c418}
  <div class="card"><h2>Rear motor</h2><div class="big"><span id="rear">–</span><small>kW</small></div></div>
  <div class="card wide"><h2>Brake and motor</h2>
   <div class="row"><span>Brake pedal</span><b id="brake">–</b></div>
-  <div class="row"><span>Rear motor temperature 1</span><b id="stator1">–</b></div>
-  <div class="row"><span>Rear motor temperature 2</span><b id="stator2">–</b></div></div>
+  <div class="row"><span>Rear motor temperature</span><b id="stator">–</b></div>
+  <div class="row"><span>Rear inverter temperature</span><b id="inverter">–</b></div></div>
  <div class="card wide"><h2>Trips</h2><div id="trips" class="note">–</div></div>
  <div class="card wide"><h2>Lateral and longitudinal acceleration</h2>
   <svg class="gmeter" viewBox="-60 -60 120 120"><circle r="56"/><circle r="28"/><line x1="-56" x2="56"/><line y1="-56" y2="56"/><circle id="dot" r="6"/></svg>
@@ -261,7 +261,7 @@ const T = {soc: 0, packv: 1, packa: 2, kw: 3, speed: 4, gear: 5, pedal: 6, rear:
            ambient: 17, coolant: 18, ptmin: 19, ptmax: 20, dcdcv: 21, dcdca: 22, lva: 23, kwhout: 24, kwhin: 25,
            regen: 26, discharge: 27, range: 28, whkm: 29, newkwh: 30, soh: 31, sohcalc: 32,
            celldiff: 33, ackwh: 34, dckwh: 35, regenkwh: 36, drivekwh: 37, chgmin: 38, iso: 39, chgtype: 40,
-           acstate: 41, ackw: 42, chgcap: 43, stator1: 44, stator2: 45, brake: 46, hv: 47,
+           acstate: 41, ackw: 42, chgcap: 43, stator: 44, inverter: 45, brake: 46, hv: 47,
            tripkm: 48, tripkwh: 49, trip100: 50, lastchg: 51};
 
 // values of esp_reset_reason()
@@ -471,7 +471,7 @@ function show(s, rate, bits, now) {
   set('hv', pick(t[T.hv], ['off', 'coming up', 'going down', 'driving', 'charging', 'DC charging', 'on']));
   set('brake', pick(t[T.brake], ['released', 'pressed']));
   [['ackw', 1, 'kW'], ['chgmin', 0, 'min'], ['chgcap', 0, 'kW'], ['ackwh', 1, 'kWh'], ['dckwh', 1, 'kWh'],
-   ['regenkwh', 1, 'kWh'], ['drivekwh', 1, 'kWh'], ['iso', 0, 'kΩ'], ['stator1', 0, '°C'], ['stator2', 0, '°C']]
+   ['regenkwh', 1, 'kWh'], ['drivekwh', 1, 'kWh'], ['iso', 0, 'kΩ'], ['stator', 0, '°C'], ['inverter', 0, '°C']]
     .forEach(([id, d, u]) => set(id, unit(t[T[id]], d, u)));
   set('lv', unit(t[T.lv], 2, 'V'));
   set('odo', unit(t[T.odo], 0, 'km'));
