@@ -19,11 +19,15 @@ Experimental. **Not yet tried in a car.**
 |---|---|
 | Boot, Wi-Fi, status page, watchdog, deep sleep | tested on the board |
 | Handling about 4500 frames/s | tested with synthetic load, without SD card |
-| Decoding of vehicle values | only checked against DBC files |
-| SD card logging and formatting | untested |
-| Home Wi-Fi and MQTT | untested |
+| Mounting the SD card and writing log files | tested on the board, without CAN data |
+| Formatting the card from the web page | untested |
+| Home Wi-Fi | tested on the board |
+| MQTT and Home Assistant | untested against a broker |
+| Update check against GitHub | tested on the board |
+| Installing an update from GitHub or by file upload | untested |
 | Rollback of a crashing firmware | tested on the board |
-| Update from GitHub or by file upload | untested |
+| Trips and charging sessions | only tested on the computer with made-up frames |
+| Decoding of vehicle values | only checked against DBC files |
 | CAN reception and wake-up in the car | untested |
 
 ## Safety
