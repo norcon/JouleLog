@@ -19,7 +19,7 @@ Experimental. First tried in a Model 3: CAN reception and logging work, not all 
 |---|---|
 | Boot, Wi-Fi, status page, watchdog, deep sleep | tested on the board |
 | Handling about 4500 frames/s | tested with synthetic load, without SD card |
-| Logging to the SD card | tested in the car, recordings not yet checked |
+| Logging to the SD card | tested in the car; full load and pulled card tested on the board |
 | Formatting the card from the web page | untested |
 | Home Wi-Fi | tested on the board |
 | MQTT and Home Assistant | untested against a broker |
@@ -121,7 +121,9 @@ the device's logs.
 - 15 s watchdog; after 3 crashes in a row safe mode (CAN and card only, no web page and therefore
   no updates over the air)
 - Logging pauses while an update is installed
-- SD error: remount the card, start a new file
+- Data is synced to the card every 0.5 s, which is about what is lost if the power is cut
+- SD error: remount the card, start a new file and write the unconfirmed data again (some records can
+  then be in both files)
 - GPS silent for 30 s: power cycle the receiver
 - Wi-Fi, GPS or sensor errors do not stop logging
 - CAN RX stuck low: no wake-up by CAN, check again every 5 minutes

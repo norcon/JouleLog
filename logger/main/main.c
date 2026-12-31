@@ -34,9 +34,10 @@
 #include "trips.h"
 #include "tripstore.h"
 #include "web.h"
+#include "writer.h"
 
-#define BUFFER_BYTES   (112 * 1024)  // a bit over 1 s at full bus load
-#define CHUNK_BYTES    (455 * 18)   // just under 8 KiB, always whole records
+#define BUFFER_BYTES   (96 * 1024)   // about 1 s at full bus load
+#define HOLD_MS        10000        // keep data this long for a card that failed
 #define IDLE_SLEEP_S   60           // bus quiet: go to sleep
 #define SPURIOUS_S     15           // woken up but no frame
 #define STUCK_RETRY_S  300          // RX stuck low: only check now and then
@@ -86,12 +87,29 @@ static void blink(void)
     vTaskDelay(pdMS_TO_TICKS(10));  // the capacitor on the pin charges slowly
 }
 
-// drops whole records; a partial one stays, or everything after it would be shifted
-static void drop_records(uint8_t *chunk, size_t *fill)
+// moves up to one chunk from the ring to the write buffer
+static size_t take(TickType_t wait)
 {
-    size_t whole = *fill - *fill % sizeof(record_t);
-    memmove(chunk, chunk + whole, *fill - whole);
-    *fill -= whole;
+    size_t space = writer_space(), got = 0;
+    if (!space) {
+        vTaskDelay(wait);
+        return 0;
+    }
+    uint8_t *p = xRingbufferReceiveUpTo(ring, &got, wait, space < WRITER_CHUNK ? space : WRITER_CHUNK);
+    if (!p) return 0;
+    writer_add(p, got);
+    vRingbufferReturnItem(ring, p);
+    return got;
+}
+
+// writes everything received so far; bounded, frames may still be coming in
+static void drain(void)
+{
+    for (int i = 0; i < 16 && take(0); i++) {
+        if (!writer_flush()) return;
+        esp_task_wdt_reset();
+    }
+    writer_flush();
 }
 
 static void set_watchdog(uint32_t timeout_ms)
@@ -221,11 +239,11 @@ void app_main(void)
     int64_t cpu_since = esp_timer_get_time();
     float cpu_percent = 0;
 
-    static uint8_t chunk[CHUNK_BYTES];
-    size_t fill = 0;
+    uint32_t failed_ms = 0;
+    bool holding = false;
     uint64_t free_bytes = 0, total_bytes = 0;
     uint32_t last_frames = 0, retry_ms = 10000;
-    int64_t start = esp_timer_get_time(), last_sync = start, last_status = start;
+    int64_t start = esp_timer_get_time(), last_status = start;
     int64_t last_retry = start, last_blink = start, last_web = start, last_free = 0, pressed = 0;
     bool paused = false, handled = false;
     int64_t usb_seen = start;
@@ -240,46 +258,32 @@ void app_main(void)
         esp_task_wdt_reset();
         // no logging during an update: writing the flash stalls everything
         bool updating = ota_busy();
-        size_t got = 0;
-        uint8_t *p = xRingbufferReceiveUpTo(ring, &got, pdMS_TO_TICKS(50), CHUNK_BYTES - fill);
-        if (p) {
-            memcpy(chunk + fill, p, got);
-            fill += got;
-            vRingbufferReturnItem(ring, p);
-        }
+        take(pdMS_TO_TICKS(50));
         int64_t now = esp_timer_get_time();
-        bool sync_due = now - last_sync > 2000000;
 
-        // write full blocks at once, the rest at the next sync
-        size_t whole = fill - fill % sizeof(record_t);
-        bool failed = false;
-        if (fill == CHUNK_BYTES || (sync_due && whole)) {
-            if (card) failed = !logfile_write(chunk, whole);
-            memmove(chunk, chunk + whole, fill - whole);
-            fill -= whole;
-        }
-        if (sync_due) {
-            if (card && !failed) failed = !logfile_sync();
-            last_sync = now;
-        }
-        if (failed) {
+        if (card && !writer_run(now_ms())) {
             printf("SD error, remounting the card\n");
             sd_errors++;
             logfile_close();
             card = false;
+            holding = true;
+            failed_ms = now_ms();
             last_retry = now;
+            retry_ms = 200;
         }
         if (updating && card) {
-            if (fill >= sizeof(record_t)) logfile_write(chunk, fill - fill % sizeof(record_t));
+            drain();
             logfile_close();
             card = false;
-            drop_records(chunk, &fill);
             retry_ms = 1000;
         }
+        if (holding && (card || age_ms(now_ms(), failed_ms) > HOLD_MS)) holding = false;
+        // without a card there is nowhere to keep the data
+        if (!card && !holding) writer_drop();
         if (!card && !paused && !updating && now - last_retry > retry_ms * 1000LL) {
             card = logfile_open();
-            // without a card retry less often, at most once a minute
-            retry_ms = card ? 10000 : (retry_ms < 60000 ? retry_ms * 2 : 60000);
+            // without a card retry less often, every 5 s at most
+            retry_ms = card ? 10000 : (retry_ms < 2500 ? retry_ms * 2 : 5000);
             last_retry = esp_timer_get_time();
         }
 
@@ -384,10 +388,11 @@ void app_main(void)
             handled = true;
             paused = !paused;
             if (paused) {
-                if (card && fill >= sizeof(record_t)) logfile_write(chunk, fill - fill % sizeof(record_t));
+                if (card) drain();
                 logfile_close();
                 card = false;
-                drop_records(chunk, &fill);
+                holding = false;
+                writer_drop();
             } else {
                 retry_ms = 10000;
                 card = logfile_open();
@@ -406,7 +411,7 @@ void app_main(void)
             esp_task_wdt_add(NULL);
             printf("format %s\n", ok ? "done" : "failed");
             web_format_done(ok);
-            drop_records(chunk, &fill);
+            writer_drop();
             card = !paused && logfile_open();
             retry_ms = 10000;
             last_free = 0;
@@ -420,7 +425,7 @@ void app_main(void)
             // saving settings shows that the new firmware works
             if (unproven && web_restart_requested()) esp_ota_mark_app_valid_cancel_rollback();
             if (!safe && trips_finish(now_ms())) tripstore_save();
-            if (card && fill >= sizeof(record_t)) logfile_write(chunk, fill - fill % sizeof(record_t));
+            if (card) drain();
             logfile_close();
             canbus_stop();
             vTaskDelay(pdMS_TO_TICKS(1000));  // let the response reach the browser
@@ -435,19 +440,7 @@ void app_main(void)
         if (card && now - start > 30000000) {
             bench_run = false;
             vTaskDelay(pdMS_TO_TICKS(50));
-            while ((p = xRingbufferReceiveUpTo(ring, &got, 0, CHUNK_BYTES - fill))) {
-                memcpy(chunk + fill, p, got);
-                fill += got;
-                vRingbufferReturnItem(ring, p);
-                whole = fill - fill % sizeof(record_t);
-                logfile_write(chunk, whole);
-                memmove(chunk, chunk + whole, fill - whole);
-                fill -= whole;
-                esp_task_wdt_reset();
-            }
-            whole = fill - fill % sizeof(record_t);
-            if (whole) logfile_write(chunk, whole);
-            logfile_sync();
+            drain();
             bench_verify();
             remove(logfile_path());
             logfile_close();
@@ -466,7 +459,7 @@ void app_main(void)
         if (health_reset_reason() != ESP_RST_TASK_WDT && now - start > 4000000) for (;;) { }
 #endif
         if (idle) {
-            if (card && fill >= sizeof(record_t)) logfile_write(chunk, fill - fill % sizeof(record_t));
+            if (card) drain();
             logfile_close();
             if (!safe && trips_finish(now_ms())) tripstore_save();
             go_to_sleep();

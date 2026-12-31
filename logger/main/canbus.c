@@ -22,7 +22,8 @@ static bool driver_start(void)
 {
     // listen only, nothing is ever sent
     twai_general_config_t g = TWAI_GENERAL_CONFIG_DEFAULT(PIN_CAN_TX, PIN_CAN_RX, TWAI_MODE_LISTEN_ONLY);
-    g.rx_queue_len = 256;
+    // room for about a third of a second, the task stalls while the flash is busy
+    g.rx_queue_len = 768;
     g.intr_flags |= ESP_INTR_FLAG_IRAM;
     twai_timing_config_t t = TWAI_TIMING_CONFIG_500KBITS();
     twai_filter_config_t f = TWAI_FILTER_CONFIG_ACCEPT_ALL();
