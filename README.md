@@ -30,7 +30,8 @@ Experimental. First tried in a Model 3: CAN reception and logging work, not all 
 | Trips and charging sessions | only tested on the computer with made-up frames |
 | Decoding of vehicle values | first values plausible in the car, motor power not decoded yet |
 | CAN reception in the car | tested |
-| Wake-up by CAN, power from the OBD connector | not working or untested |
+| Power from the OBD connector | tested in the car, with pins 4 and 5 connected |
+| Wake-up by CAN | untested |
 
 ## Safety
 
@@ -50,6 +51,9 @@ Experimental. First tried in a Model 3: CAN reception and logging work, not all 
 - Assembled Teaky V5
 - Adapter cable from the car's diagnostic connector (Model 3 from 2019: 26 pin) to OBD-II,
   vehicle CAN on pins 6 and 14
+- The board takes +12 V from OBD pin 16 and ground from **pin 5**. Some adapter cables only wire
+  ground on pin 4: then connect pins 4 and 5 at the board's OBD plug (or bridge the unpopulated `R10`),
+  otherwise the board only runs on USB power
 - microSD card (FAT32)
 
 ## Install
