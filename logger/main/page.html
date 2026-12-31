@@ -334,7 +334,7 @@ formatButton.addEventListener('click', async () => {
 // updates: states as in ota.h
 const otaText = ['', 'Checking …', 'Up to date', 'A new version is available', 'Installing, keep the power on …',
                  'Installed, restarting …', 'Check or download failed. Is the home Wi-Fi connected to the internet?'];
-let checked = false, uploading = false;
+let uploading = false;
 async function ota(what) {
   try {
     const r = await fetch('/ota/' + what, {method: 'POST', headers: {'X-JouleLog': 'update'}});
@@ -525,10 +525,6 @@ function show(s, rate, bits, now) {
   if (s.paused) { set('rec', 'Pause'); set('recsub', 'hold SW3 to resume'); set('card', 'paused, card can be removed'); }
 
   // look for a new release once, as soon as the tab is open and the home network is there
-  if (!checked && s.homeIp && location.hash === '#system') {
-    checked = true;
-    ota('check');
-  }
   set('latest', s.latest || '–');
   $('install').hidden = s.ota !== 3;
   $('install').textContent = 'Install ' + s.latest;
