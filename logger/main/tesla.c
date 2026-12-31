@@ -24,7 +24,7 @@ typedef struct {
 static const signal_t signals[] = {
     { 0x292, T_SOC,           10, 10, false, 0, 0, 0.1f,           0,     0,     102 },
     { 0x132, T_PACK_V,         0, 16, false, 0, 0, 0.01f,          0,   100,     500 },
-    { 0x132, T_PACK_A,        16, 16, true,  0, 0, 0.1f,           0, -2000,    2000 },
+    { 0x132, T_PACK_A,        16, 16, true,  0, 0, -0.1f,          0, -2000,    2000 },
     { 0x257, T_SPEED,         12, 12, false, 0, 0, 0.08f,        -40,   -40,     285 },
     { 0x118, T_GEAR,          21,  3, false, 0, 0, 1,              0,     1,       4 },
     { 0x118, T_PEDAL,         32,  8, false, 0, 0, 0.4f,           0,     0,     100 },
@@ -88,16 +88,25 @@ void tesla_frame(uint32_t id, const uint8_t *data, uint8_t len, uint32_t now_ms)
     if (len > 8) len = 8;
     for (int i = 0; i < len; i++) word |= (uint64_t)data[i] << (8 * i);
 
+    // motor power as sent in 7 bytes (seen on a rear wheel drive Model 3, not in the DBC files):
+    // worked out from recorded drives, it follows the battery power closely
+    if (id == 0x266 && len == 7) {
+        int raw = (int)((word >> 40) & 0xFFF);
+        if (raw >= 0x800) raw -= 0x1000;
+        store(T_REAR_KW, raw * 0.25f, now_ms);
+    }
+
     for (size_t k = 0; k < sizeof signals / sizeof *signals; k++) {
         const signal_t *s = &signals[k];
         if (s->id != id || s->start + s->bits > 8 * len) continue;
-        // some cars send the motor power messages with 7 bytes and another layout
+        // the 8 byte layout of the DBC files does not fit the 7 byte messages
         if ((s->id == 0x266 || s->id == 0x2E5) && len < 8) continue;
         if (s->mux_bits && (word & ((1u << s->mux_bits) - 1)) != s->mux) continue;
         uint64_t raw = (word >> s->start) & ((1ULL << s->bits) - 1);
         int64_t num = (int64_t)raw;
         if (s->is_signed && (raw >> (s->bits - 1))) num -= 1LL << s->bits;
         float v = (float)num * s->scale + s->offset;
+        if (s->out == T_SPEED && v < 0) v = -v;  // reversing
         if (v < s->min || v > s->max) {
             values[s->out].set = false;
             continue;

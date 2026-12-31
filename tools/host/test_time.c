@@ -85,7 +85,14 @@ int main(void)
     // a 7 byte motor power frame seen in a car must not be read as -255.5 kW
     const unsigned char rear7[7] = { 0x01, 0x1E, 0, 0, 0x4F, 0x01, 0 };
     tesla_frame(0x266, rear7, 7, 10000);
-    assert(!tesla_get(T_REAR_KW, 10000, &v));
+    assert(tesla_get(T_REAR_KW, 10000, &v) && v > 0.2f && v < 0.3f);
+    // frames recorded while accelerating and while recuperating
+    const unsigned char pull[7] = { 0xAE, 0xAE, 0x9F, 0x00, 0x11, 0x05, 0x03 };
+    const unsigned char regen[7] = { 0x1A, 0x37, 0x1D, 0x06, 0x4F, 0x93, 0x0F };
+    tesla_frame(0x266, pull, 7, 10000);
+    assert(tesla_get(T_REAR_KW, 10000, &v) && v > 193.0f && v < 193.5f);
+    tesla_frame(0x266, regen, 7, 10000);
+    assert(tesla_get(T_REAR_KW, 10000, &v) && v > -27.5f && v < -27.0f);
     assert(version_newer("0.13.1", "0.13.0"));
     assert(version_newer("0.100.0", "0.99.9"));
     assert(!version_newer("0.13.0", "0.13.0"));

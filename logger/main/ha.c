@@ -35,7 +35,7 @@ static const struct {
     [T_MAX_REGEN] = { "max_regen", "Regen max", "kW", "power", 0 },
     [T_MAX_DISCHARGE] = { "max_discharge", "Discharge power max", "kW", "power", 0 },
     [T_RANGE_KM] = { "range_km", "Rated range", "km", "distance", 0 },
-    [T_WH_KM] = { "wh_km", "Consumption", "Wh/km", NULL, 0 },
+    [T_WH_KM] = { "wh_km", "Rated consumption", "Wh/km", NULL, 0 },
     [T_NEW_KWH] = { "new_kwh", "Capacity when new", "kWh", "energy_storage", 1 },
     [T_SOH] = { "soh", "SOH", "%", NULL, 1 },
     [T_SOH_CALC] = { "soh_calc", "SOH (calculated)", "%", NULL, 1 },
