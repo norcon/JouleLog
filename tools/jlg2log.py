@@ -13,8 +13,18 @@ def records(path):
     if data[:8] != MAGIC:
         raise ValueError(f"{path}: not a JouleLog log")
     # a truncated last record (power loss) is ignored
+    # the 32 bit time wraps after 119 hours; records may be slightly out of order
+    wraps = 0
+    last = None
     for off in range(8, len(data) - REC.size + 1, REC.size):
-        yield REC.unpack_from(data, off)
+        t, *rest = REC.unpack_from(data, off)
+        if last is not None and last - t > 1 << 31:
+            wraps += 1
+        elif last is not None and t - last > 1 << 31:  # a late record from before the wrap
+            yield (t + ((wraps - 1) << 32), *rest)
+            continue
+        last = t
+        yield (t + (wraps << 32), *rest)
 
 
 def convert(path):

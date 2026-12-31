@@ -104,8 +104,8 @@ static esp_err_t status_get(httpd_req_t *req)
                   st.crashes, st.sd_errors, st.can_restarts, st.min_heap, st.reset_reason,
                   st.paused ? "true" : "false", st.safe_mode ? "true" : "false");
     char ip[16];
-    bool mqtt = homenet_status(ip, sizeof ip);
-    n += snprintf(buf + n, sizeof buf - n, ",\"homeIp\":\"%s\",\"mqtt\":%s,\"format\":%d", ip, mqtt ? "true" : "false", format_state);
+    homenet_ip(ip, sizeof ip);
+    n += snprintf(buf + n, sizeof buf - n, ",\"homeIp\":\"%s\",\"format\":%d", ip, format_state);
     ota_status_t ota;
     ota_status(&ota);
     n += snprintf(buf + n, sizeof buf - n, ",\"ota\":%d,\"latest\":\"%s\",\"progress\":%d",
@@ -192,15 +192,10 @@ static esp_err_t config_get(httpd_req_t *req)
     if (!from_own_ap(req)) return refuse(req);
     settings_t c;
     settings_load(&c);
-    char ssid[70], host[140], user[140], out[512];
+    char ssid[70], out[128];
     json_escape(ssid, sizeof ssid, c.ssid);
-    json_escape(host, sizeof host, c.host);
-    json_escape(user, sizeof user, c.user);
     // passwords are never returned
-    snprintf(out, sizeof out,
-             "{\"ssid\":\"%s\",\"host\":\"%s\",\"port\":%u,\"user\":\"%s\",\"hasPass\":%s,\"hasMqttPass\":%s}",
-             ssid, host, (unsigned)c.port, user, c.pass[0] ? "true" : "false",
-             c.mqtt_pass[0] ? "true" : "false");
+    snprintf(out, sizeof out, "{\"ssid\":\"%s\",\"hasPass\":%s}", ssid, c.pass[0] ? "true" : "false");
     httpd_resp_set_type(req, "application/json");
     return httpd_resp_sendstr(req, out);
 }
@@ -319,7 +314,7 @@ static void start_task(void *arg)
         TRY(httpd_register_uri_handler(server, &routes[i]));
     printf("Wi-Fi \"%s\", page http://192.168.4.1/\n", cfg.ap.ssid);
 
-    if (home) homenet_run(&c, mac);  // does not return
+    if (home) homenet_run();  // does not return
 done:
     vTaskDelete(NULL);
 }

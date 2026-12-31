@@ -1,3 +1,4 @@
+#include <sys/time.h>
 #include <inttypes.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -23,7 +24,6 @@
 
 #include "canbus.h"
 #include "health.h"
-#include "homenet.h"
 #include "logfile.h"
 #include "ota.h"
 #include "pins.h"
@@ -167,7 +167,6 @@ static void go_to_sleep(void)
 {
     printf("going to sleep\n");
     canbus_stop();
-    homenet_offline();
     web_stop();
     sensors_gnss_off();
     gpio_set_level(PIN_STATUS_LED, 1);
@@ -245,7 +244,7 @@ void app_main(void)
     uint32_t last_frames = 0, retry_ms = 10000;
     int64_t start = esp_timer_get_time(), last_status = start;
     int64_t last_retry = start, last_blink = start, last_web = start, last_free = 0, pressed = 0;
-    bool paused = false, handled = false;
+    bool paused = false, handled = false, clock_set = false;
     int64_t usb_seen = start;
 
     // a freshly installed firmware has to prove itself, or the old one comes back
@@ -322,6 +321,11 @@ void app_main(void)
         if (now - last_web > 500000 && !safe) {
             sensor_values_t where;
             sensors_get(&where);
+            // files on the card get their date from the system clock
+            if (!clock_set && where.valid) {
+                struct timeval tv = { .tv_sec = where.unix_s };
+                clock_set = !settimeofday(&tv, NULL);
+            }
             if (trips_update(now_ms(), where.valid ? where.unix_s : 0)) tripstore_save();
             else if (trips_checkpoint(now_ms())) tripstore_checkpoint();
         }

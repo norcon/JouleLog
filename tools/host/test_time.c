@@ -93,6 +93,10 @@ int main(void)
     assert(tesla_get(T_REAR_KW, 10000, &v) && v > 193.0f && v < 193.5f);
     tesla_frame(0x266, regen, 7, 10000);
     assert(tesla_get(T_REAR_KW, 10000, &v) && v > -27.5f && v < -27.0f);
+    // front motor, same 7 byte layout; nothing from the rear may end up there
+    assert(!tesla_get(T_FRONT_KW, 10000, &v));
+    tesla_frame(0x2E5, pull, 7, 10000);
+    assert(tesla_get(T_FRONT_KW, 10000, &v) && v > 193.0f && v < 193.5f);
     assert(version_newer("0.13.1", "0.13.0"));
     assert(version_newer("0.100.0", "0.99.9"));
     assert(!version_newer("0.13.0", "0.13.0"));

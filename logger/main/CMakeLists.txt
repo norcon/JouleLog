@@ -1,7 +1,7 @@
-idf_component_register(SRCS "main.c" "logfile.c" "sensors.c" "web.c" "tesla.c" "canbus.c" "health.c" "form.c" "ha.c" "settings.c" "settings_form.c" "homenet.c" "ota.c" "trips.c" "tripstore.c" "password.c" "writer.c"
+idf_component_register(SRCS "main.c" "logfile.c" "sensors.c" "web.c" "tesla.c" "canbus.c" "health.c" "form.c" "settings.c" "settings_form.c" "homenet.c" "ota.c" "trips.c" "tripstore.c" "password.c" "writer.c"
                        INCLUDE_DIRS "."
                        PRIV_REQUIRES driver esp_timer esp_ringbuf fatfs sdmmc
-                                     esp_wifi esp_netif esp_event esp_http_server nvs_flash mqtt lwip
+                                     esp_wifi esp_netif esp_event esp_http_server nvs_flash lwip
                                      app_update esp_https_ota esp_http_client mbedtls bootloader_support spi_flash
                                      esp_app_format esp_driver_tsens esp_driver_usb_serial_jtag)
 

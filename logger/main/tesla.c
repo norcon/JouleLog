@@ -89,11 +89,12 @@ void tesla_frame(uint32_t id, const uint8_t *data, uint8_t len, uint32_t now_ms)
     for (int i = 0; i < len; i++) word |= (uint64_t)data[i] << (8 * i);
 
     // motor power as sent in 7 bytes (seen on a rear wheel drive Model 3, not in the DBC files):
-    // worked out from recorded drives, it follows the battery power closely
-    if (id == 0x266 && len == 7) {
+    // worked out from recorded drives, it follows the battery power closely. The front motor
+    // (0x2E5) is assumed to use the same layout; no all wheel drive car was available to check.
+    if ((id == 0x266 || id == 0x2E5) && len == 7) {
         int raw = (int)((word >> 40) & 0xFFF);
         if (raw >= 0x800) raw -= 0x1000;
-        store(T_REAR_KW, raw * 0.25f, now_ms);
+        store(id == 0x266 ? T_REAR_KW : T_FRONT_KW, raw * 0.25f, now_ms);
     }
 
     for (size_t k = 0; k < sizeof signals / sizeof *signals; k++) {

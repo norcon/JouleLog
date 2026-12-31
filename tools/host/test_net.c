@@ -3,7 +3,6 @@
 #include <string.h>
 
 #include "form.h"
-#include "ha.h"
 #include "settings.h"
 
 int main(void)
@@ -15,29 +14,24 @@ int main(void)
     assert(!form_field("ssid=%00", "ssid", out, sizeof out));
     assert(!form_field("ssid=0123456789012345", "ssid", out, sizeof out));
 
-    settings_t s = { .port = 1883 };
-    assert(!settings_from_form(&s, "ssid=home&pass=secret123&host=10.0.0.2&port=1883&user=u&mqttpass=pw"));
+    settings_t s = { 0 };
+    assert(!settings_from_form(&s, "ssid=home&pass=secret123"));
     // an empty password keeps the stored one
-    assert(!settings_from_form(&s, "ssid=home&pass=&host=10.0.0.2&port=1883&user=u&mqttpass="));
-    assert(!strcmp(s.pass, "secret123") && !strcmp(s.mqtt_pass, "pw"));
-    // different broker: the old password is not sent there
-    assert(!settings_from_form(&s, "ssid=home&pass=&host=10.0.0.3&port=1883&user=u&mqttpass="));
-    assert(!s.mqtt_pass[0]);
-    assert(settings_from_form(&s, "ssid=home&pass=short&host=&port=1883&user=&mqttpass="));
-    assert(settings_from_form(&s, "ssid=home&pass=&host=mqtt://x&port=1883&user=&mqttpass="));
-    assert(settings_from_form(&s, "ssid=home&pass=&host=x&port=0&user=&mqttpass="));
-    assert(!strcmp(s.host, "10.0.0.3"));
+    assert(!settings_from_form(&s, "ssid=home&pass="));
+    assert(!strcmp(s.pass, "secret123"));
+    // another network: the old password is not used there
+    assert(!settings_from_form(&s, "ssid=other&pass="));
+    assert(!s.pass[0]);
+    assert(settings_from_form(&s, "ssid=home&pass=short"));
+    assert(!strcmp(s.ssid, "other"));
 
-    char topic[96], json[2048];
-    for (int i = 0; i < HA_SENSORS; i++) {
-        ha_config(topic, sizeof topic, json, 768, i, "joulelog_abcdef");
-        printf("%s\n%s\n", topic, json);
-    }
-    bool known[T_COUNT];
-    float values[T_COUNT];
-    for (int i = 0; i < T_COUNT; i++) { known[i] = true; values[i] = -1234567.0f; }
-    values[T_GEAR] = 4;
-    ha_state(json, sizeof json, known, values);
-    printf("state\n%s\n", json);
+    // the block stored by older versions was longer; the Wi-Fi settings must survive
+    char old[295] = { 0 };
+    strcpy(old, "home");
+    strcpy(old + 33, "secret123");
+    strcpy(old + 98, "10.0.0.2");
+    settings_t u = { 0 };
+    settings_unpack(&u, old, sizeof old);
+    assert(!strcmp(u.ssid, "home") && !strcmp(u.pass, "secret123"));
     return 0;
 }

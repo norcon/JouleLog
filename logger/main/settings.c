@@ -18,13 +18,12 @@ void settings_init(void)
 void settings_load(settings_t *s)
 {
     memset(s, 0, sizeof *s);
-    s->port = 1883;
     nvs_handle_t h;
     if (nvs_open("joulelog", NVS_READONLY, &h) != ESP_OK) return;
-    size_t n = sizeof *s;
-    settings_t stored;
+    char stored[320];  // the largest block ever stored had 295 bytes
+    size_t n = sizeof stored;
     // one blob: stored completely or not at all
-    if (nvs_get_blob(h, "cfg", &stored, &n) == ESP_OK && n == sizeof stored) *s = stored;
+    if (nvs_get_blob(h, "cfg", stored, &n) == ESP_OK) settings_unpack(s, stored, n);
     nvs_close(h);
 }
 

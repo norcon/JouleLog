@@ -2,7 +2,7 @@
 
 CAN logger firmware for Tesla Model 3. It runs on the hardware of the
 [Teaky](https://github.com/teaky-project/teaky) data logger (V5, ESP32-C6). It listens to the car's CAN bus, records the frames to an SD card
-and shows decoded values on a web page and in Home Assistant. New versions can be installed over the
+and shows decoded values on a web page. New versions can be installed over the
 air from the web page.
 
 This is a private project. It is not affiliated with or endorsed by Tesla or the Teaky project.
@@ -13,7 +13,7 @@ This is a private project. It is not affiliated with or endorsed by Tesla or the
 
 ## Status
 
-Experimental. First tried in a Model 3: CAN reception and logging work, not all values are correct yet.
+Experimental. Tried on one rear wheel drive Model 3.
 
 | Area | Status |
 |---|---|
@@ -22,7 +22,6 @@ Experimental. First tried in a Model 3: CAN reception and logging work, not all 
 | Logging to the SD card | tested in the car; full load and pulled card tested on the board |
 | Formatting the card from the web page | untested |
 | Home Wi-Fi | tested on the board |
-| MQTT and Home Assistant | untested against a broker |
 | Update check against GitHub | tested on the board |
 | Installing an update from GitHub | tested on the board |
 | Update by file upload | untested |
@@ -40,9 +39,8 @@ Experimental. First tried in a Model 3: CAN reception and logging work, not all 
   including possible effects on the car and its warranty.
 - Do not operate it while driving.
 - The device may drain the 12 V battery while the bus is awake. There is no undervoltage cut-off.
-- Recordings, the status page and MQTT contain the GPS position. The status page can be read
-  without a password from the home network, MQTT runs without TLS, and credentials are stored
-  unencrypted in flash.
+- Recordings and the status page contain the GPS position. The status page can be read without a
+  password from the home network, and the Wi-Fi password is stored unencrypted in flash.
 - Anyone in the home network can start an update to the latest release. Updates are downloaded over
   HTTPS from this repository and are not signed separately.
 
@@ -92,13 +90,14 @@ to a computer.
 ## Usage
 
 - While awake the device opens the Wi-Fi `joulelog-xxxx`, page: http://192.168.4.1/
-- Tab **Setup**: enter home Wi-Fi (WPA2 or WPA3, no enterprise login) and MQTT broker. This is
-  only possible on the device's own Wi-Fi. The sensors appear in Home Assistant through MQTT
-  discovery.
+- Tab **Setup**: enter home Wi-Fi (WPA2 or WPA3, no enterprise login), used for updates and to
+  open the page from home. This is only possible on the device's own Wi-Fi.
 - Tabs **Drive** and **Battery** also list the last trips and charging sessions (20 records in
   total). They are computed from the odometer and energy counters of the car. A record is closed
   2 minutes after parking (charging: 1 minute after it ends) or when the device goes to sleep.
   Running ones are stored every 10 s and when they stop, so they survive if the car cuts the power.
+- The car may switch off the diagnostic connector when you leave: the device is then off until the
+  car wakes up, without web page and without recording
 - Tab **System**: card usage, load, stability, firmware update, format the card (tap twice, erases
   everything)
 - Hold SW3 for two seconds to pause logging (before removing the card), again to resume
@@ -109,7 +108,8 @@ to a computer.
     python3 tools/jlg2log.py L0000001.JLG
 
 Creates a `.log` (candump, for SavvyCAN and python-can) and a `.csv` with position, speed and
-acceleration. File format: `logger/main/record.h`.
+acceleration. File format: `logger/main/record.h`. Once GPS has the time, files on the card are
+dated (UTC).
 
 A new file starts after every wake-up and every 64 MB. Below 512 MB free (a tenth on small
 cards) the oldest own logs are deleted. If other files take up the space, this affects all of

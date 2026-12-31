@@ -29,6 +29,18 @@ class ConvertTest(unittest.TestCase):
             )
             self.assertIn("52.5200000,13.4050000", csv.read_text())
 
+    def test_time_wraps(self):
+        def rec(t):
+            return REC.pack(t, 0x100, 0, 0, bytes(8))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "L0000002.JLG"
+            top = (1 << 32) - 10000
+            path.write_bytes(MAGIC + rec(top) + rec(10000) + rec(top + 5000) + rec(20000))
+            log, _ = convert(path)
+            times = [float(line[1:line.index(")")]) for line in log.read_text().splitlines()]
+            self.assertEqual([round(t - times[0], 1) for t in times], [0.0, 2.0, 0.5, 3.0])
+
 
 if __name__ == "__main__":
     unittest.main()

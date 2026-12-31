@@ -60,7 +60,7 @@ static void follow(session_t *s, uint32_t unix_s, uint32_t now_ms)
     if (!s->start_unix && unix_s) s->start_unix = unix_s - age_ms(now_ms, s->started_ms) / 1000;
 }
 
-// the figures of one record as values for the web page and Home Assistant
+// the figures of one record as values for the web page
 static void show(const trip_t *t)
 {
     if (t->kind == TRIP_DRIVE) {

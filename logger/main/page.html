@@ -222,17 +222,11 @@ nav a.on{color:var(--accent);background:#38d6c418}
 </section>
 <section id="tab-setup">
  <div class="card wide"><h2>Connection</h2>
-  <div class="row"><span>Home Wi-Fi</span><b id="homeip">–</b></div>
-  <div class="row"><span>Home Assistant (MQTT)</span><b id="mqtt">–</b></div></div>
+  <div class="row"><span>Home Wi-Fi</span><b id="homeip">–</b></div></div>
  <form class="card wide" id="setup">
   <h2>Home Wi-Fi</h2>
   <label>Network name<input name="ssid" maxlength="32" autocomplete="off" autocapitalize="none" autocorrect="off"></label>
   <label>Password<input name="pass" type="password" maxlength="63" autocomplete="off"></label>
-  <h2>MQTT-Broker</h2>
-  <label>Address<input name="host" maxlength="64" placeholder="e.g. 192.168.1.10" autocomplete="off" autocapitalize="none" autocorrect="off"></label>
-  <label>Port<input name="port" type="number" min="1" max="65535" value="1883" inputmode="numeric"></label>
-  <label>User<input name="user" maxlength="64" autocomplete="off" autocapitalize="none" autocorrect="off"></label>
-  <label>Password<input name="mqttpass" type="password" maxlength="64" autocomplete="off"></label>
   <h2>JouleLog Wi-Fi</h2>
   <label>New password<input name="appass" type="password" minlength="8" maxlength="63" placeholder="unchanged" autocomplete="new-password"></label>
   <button id="save" disabled>Save and restart</button>
@@ -291,9 +285,8 @@ async function loadSettings() {
     const r = await fetch('/config', {cache: 'no-store'});
     if (!r.ok) throw 0;
     const c = await r.json();
-    for (const k of ['ssid', 'host', 'port', 'user']) form.elements[k].value = c[k];
+    form.elements.ssid.value = c.ssid;
     form.elements.pass.placeholder = c.hasPass ? 'saved' : '';
-    form.elements.mqttpass.placeholder = c.hasMqttPass ? 'saved' : '';
     $('save').disabled = false;
     set('saved', '');
   } catch (e) {
@@ -543,7 +536,6 @@ function show(s, rate, bits, now) {
   set('otanote', s.ota === 4 ? `${otaText[4]} ${s.progress} %` : otaText[s.ota]);
 
   set('homeip', s.homeIp ? 'connected, ' + s.homeIp : 'not connected');
-  set('mqtt', s.mqtt ? 'connected' : 'not connected');
 
   formatButton.disabled = s.format === 1;
   if (s.format) set('formatted', ['', 'Formatting, please wait …', 'Card formatted', 'Formatting failed. Is a card inserted?'][s.format]);

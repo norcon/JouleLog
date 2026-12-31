@@ -19,10 +19,8 @@ CONFIG_COMPILER_STACK_CHECK_MODE_NORM=y
 CONFIG_FREERTOS_CHECK_STACKOVERFLOW_CANARY=y
 # CPU load for the status page
 CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y
-# leave out unused parts: IPv4 only, MQTT without TLS and WebSocket, no enterprise Wi-Fi
+# leave out unused parts: IPv4 only, no enterprise Wi-Fi
 # CONFIG_LWIP_IPV6 is not set
-# CONFIG_MQTT_TRANSPORT_SSL is not set
-# CONFIG_MQTT_TRANSPORT_WEBSOCKET is not set
 # CONFIG_ESP_WIFI_ENTERPRISE_SUPPORT is not set
 # RAM is tight with the card mounted and a TLS connection open:
 # SD cards have 512 byte sectors, so smaller file system buffers
