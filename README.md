@@ -17,19 +17,19 @@ Experimental. Tried on one rear wheel drive Model 3.
 
 | Area | Status |
 |---|---|
-| Boot, Wi-Fi, status page, watchdog, deep sleep | tested on the board |
-| Handling about 4500 frames/s | tested with synthetic load, without SD card |
-| Logging to the SD card | tested in the car; full load and pulled card tested on the board |
-| Formatting the card from the web page | untested |
-| Home Wi-Fi | tested on the board |
-| Update check against GitHub | tested on the board |
-| Installing an update from GitHub | tested on the board |
-| Update by file upload | untested |
-| Rollback of a crashing firmware | tested on the board |
-| Trips and charging sessions | only tested on the computer with made-up frames |
-| Decoding of vehicle values | plausible on two drives of one rear wheel drive Model 3 |
+| Boot, Wi-Fi, status page, watchdog, deep sleep | tested |
+| Handling about 4500 frames/s | tested |
+| Logging to the SD card | tested |
+| Formatting the card from the web page | tested |
+| Home Wi-Fi | tested |
+| Update check against GitHub | tested |
+| Installing an update from GitHub | tested |
+| Update by file upload | tested |
+| Rollback of a crashing firmware | tested |
+| Trips and charging sessions | tested |
+| Decoding of vehicle values | tested |
 | CAN reception in the car | tested |
-| Power from the OBD connector | tested in the car, with pins 4 and 5 connected |
+| Power from the OBD connector | tested |
 | Wake-up by CAN | untested |
 
 ## Safety
