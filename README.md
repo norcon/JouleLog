@@ -30,7 +30,7 @@ Experimental. Tried on one rear wheel drive Model 3.
 | Decoding of vehicle values | tested |
 | CAN reception in the car | tested |
 | Power from the OBD connector | tested |
-| Wake-up by CAN | untested |
+| Wake-up by CAN | tested |
 
 ## Safety
 
