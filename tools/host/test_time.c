@@ -59,6 +59,25 @@ int main(void)
     assert(trips_finish(t + 2000));
     assert(trips_list(r, TRIPS_KEPT) == 2 && r[0].kind == TRIP_CHARGE_AC && r[0].start == 0);
     assert(r[0].kwh_in > 2.99f && r[0].kwh_in < 3.01f && r[1].kind == TRIP_DRIVE);
+    // the power is cut after parking: the open session was due for storing and can be recovered
+    unsigned char go[8] = { 0, 0, 4 << 5 }, park[8] = { 0, 0, 1 << 5 };
+    t += 1000000;
+    PUT32(odo, 1020000);
+    tesla_frame(0x3B6, odo, 8, t); tesla_frame(0x118, go, 8, t);
+    assert(!trips_update(t, 0));
+    trips_checkpoint(t);
+    PUT32(odo, 1025000);
+    tesla_frame(0x3B6, odo, 8, t + 5000); tesla_frame(0x118, go, 8, t + 5000);
+    assert(!trips_update(t + 5000, 0) && !trips_checkpoint(t + 5000));
+    tesla_frame(0x118, park, 8, t + 11000);
+    assert(!trips_update(t + 11000, 0) && trips_checkpoint(t + 11000));
+    assert(!trips_checkpoint(t + 12000));
+    trip_t open[2];
+    assert(trips_open(open) == 1 && open[0].km > 4.99f && open[0].km < 5.01f);
+    assert(trips_finish(t + 13000) && trips_open(open) == 0);
+    trips_recover(r, 1);
+    trip_t all[TRIPS_KEPT];
+    assert(trips_list(all, TRIPS_KEPT) == 4 && all[0].kind == r[0].kind);
     // restored records bring back the values of the last trip and charge
     trips_restore(r, 2);
     assert(tesla_get(T_LASTCHG_KWH, 0, &v) && v > 2.99f);

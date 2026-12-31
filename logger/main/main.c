@@ -319,6 +319,7 @@ void app_main(void)
             sensor_values_t where;
             sensors_get(&where);
             if (trips_update(now_ms(), where.valid ? where.unix_s : 0)) tripstore_save();
+            else if (trips_checkpoint(now_ms())) tripstore_checkpoint();
         }
 
         if (now - last_web > 500000) {

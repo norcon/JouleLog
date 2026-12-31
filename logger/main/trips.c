@@ -8,6 +8,7 @@
 #define CHARGE_END_MS  60000
 #define MIN_KM   0.1f
 #define MIN_KWH  0.1f
+#define CHECKPOINT_MS  10000
 
 // the last known value of everything a record is made of; below 0: never seen
 typedef struct { float odo, out, in, soc; } reading_t;
@@ -24,6 +25,8 @@ static reading_t last = { -1, -1, -1, -1 };
 static session_t drive, charge;
 static trip_t records[TRIPS_KEPT];
 static int count;
+static bool running, stopped;  // driving or charging right now, and just no longer
+static uint32_t checkpoint_ms;
 
 static void read_value(int index, uint32_t now_ms, float *into)
 {
@@ -71,22 +74,54 @@ static void show(const trip_t *t)
     }
 }
 
+// false if too little happened to be worth keeping
+static bool make(const session_t *s, trip_t *t)
+{
+    *t = (trip_t){ .start = s->start_unix, .seconds = age_ms(s->seen_ms, s->started_ms) / 1000,
+                   .km = delta(s->from.odo, s->to.odo), .kwh_out = delta(s->from.out, s->to.out),
+                   .kwh_in = delta(s->from.in, s->to.in), .soc_start = s->from.soc,
+                   .soc_end = s->to.soc, .kind = s->kind };
+    return s->kind == TRIP_DRIVE ? t->km >= MIN_KM : t->kwh_in >= MIN_KWH;
+}
+
+static void add(const trip_t *t)
+{
+    memmove(records + 1, records, (TRIPS_KEPT - 1) * sizeof *records);
+    records[0] = *t;
+    if (count < TRIPS_KEPT) count++;
+    show(t);
+}
+
 static bool end(session_t *s)
 {
     s->active = false;
-    trip_t t = { .start = s->start_unix, .seconds = age_ms(s->seen_ms, s->started_ms) / 1000,
-                 .km = delta(s->from.odo, s->to.odo), .kwh_out = delta(s->from.out, s->to.out),
-                 .kwh_in = delta(s->from.in, s->to.in), .soc_start = s->from.soc,
-                 .soc_end = s->to.soc, .kind = s->kind };
-    bool driving = s->kind == TRIP_DRIVE;
-    if (driving ? t.km < MIN_KM : t.kwh_in < MIN_KWH) return false;
-
-    memmove(records + 1, records, (TRIPS_KEPT - 1) * sizeof *records);
-    records[0] = t;
-    if (count < TRIPS_KEPT) count++;
-
-    show(&t);
+    trip_t t;
+    if (!make(s, &t)) return false;
+    add(&t);
     return true;
+}
+
+int trips_open(trip_t *out)
+{
+    int n = 0;
+    if (drive.active && make(&drive, &out[n])) n++;
+    if (charge.active && make(&charge, &out[n])) n++;
+    return n;
+}
+
+void trips_recover(const trip_t *open, int n)
+{
+    for (int i = 0; i < n; i++) add(&open[i]);
+}
+
+bool trips_checkpoint(uint32_t now_ms)
+{
+    bool due = stopped || ((drive.active || charge.active) && age_ms(now_ms, checkpoint_ms) >= CHECKPOINT_MS);
+    if (due) {
+        checkpoint_ms = now_ms;
+        stopped = false;
+    }
+    return due;
 }
 
 bool trips_update(uint32_t now_ms, uint32_t unix_s)
@@ -100,6 +135,9 @@ bool trips_update(uint32_t now_ms, uint32_t unix_s)
     bool moving = tesla_get(T_GEAR, now_ms, &gear) && (gear == 2 || gear == 4);  // R or D
     bool charging = tesla_get(T_HV_STATE, now_ms, &hv) && (hv == 4 || hv == 5);
     bool done = false;
+
+    if (running && !moving && !charging) stopped = true;
+    running = moving || charging;
 
     if (moving) {
         if (!drive.active) begin(&drive, now_ms, unix_s, TRIP_DRIVE);
