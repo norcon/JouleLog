@@ -28,7 +28,7 @@ Experimental. First tried in a Model 3: CAN reception and logging work, not all 
 | Update by file upload | untested |
 | Rollback of a crashing firmware | tested on the board |
 | Trips and charging sessions | only tested on the computer with made-up frames |
-| Decoding of vehicle values | first values plausible in the car, motor power is wrong |
+| Decoding of vehicle values | first values plausible in the car, motor power not decoded yet |
 | CAN reception in the car | tested |
 | Wake-up by CAN, power from the OBD connector | not working or untested |
 

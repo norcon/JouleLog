@@ -63,6 +63,10 @@ int main(void)
     trips_restore(r, 2);
     assert(tesla_get(T_LASTCHG_KWH, 0, &v) && v > 2.99f);
     assert(tesla_get(T_TRIP_KM, 0, &v) && v > 9.99f);
+    // a 7 byte motor power frame seen in a car must not be read as -255.5 kW
+    const unsigned char rear7[7] = { 0x01, 0x1E, 0, 0, 0x4F, 0x01, 0 };
+    tesla_frame(0x266, rear7, 7, 10000);
+    assert(!tesla_get(T_REAR_KW, 10000, &v));
     assert(version_newer("0.13.1", "0.13.0"));
     assert(version_newer("0.100.0", "0.99.9"));
     assert(!version_newer("0.13.0", "0.13.0"));

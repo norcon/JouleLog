@@ -91,6 +91,8 @@ void tesla_frame(uint32_t id, const uint8_t *data, uint8_t len, uint32_t now_ms)
     for (size_t k = 0; k < sizeof signals / sizeof *signals; k++) {
         const signal_t *s = &signals[k];
         if (s->id != id || s->start + s->bits > 8 * len) continue;
+        // some cars send the motor power messages with 7 bytes and another layout
+        if ((s->id == 0x266 || s->id == 0x2E5) && len < 8) continue;
         if (s->mux_bits && (word & ((1u << s->mux_bits) - 1)) != s->mux) continue;
         uint64_t raw = (word >> s->start) & ((1ULL << s->bits) - 1);
         int64_t num = (int64_t)raw;
