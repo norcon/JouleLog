@@ -13,22 +13,24 @@ This is a private project. It is not affiliated with or endorsed by Tesla or the
 
 ## Status
 
-Experimental. **Not yet tried in a car.**
+Experimental. First tried in a Model 3: CAN reception and logging work, not all values are correct yet.
 
 | Area | Status |
 |---|---|
 | Boot, Wi-Fi, status page, watchdog, deep sleep | tested on the board |
 | Handling about 4500 frames/s | tested with synthetic load, without SD card |
-| Mounting the SD card and writing log files | tested on the board, without CAN data |
+| Logging to the SD card | tested in the car, recordings not yet checked |
 | Formatting the card from the web page | untested |
 | Home Wi-Fi | tested on the board |
 | MQTT and Home Assistant | untested against a broker |
 | Update check against GitHub | tested on the board |
-| Installing an update from GitHub or by file upload | untested |
+| Installing an update from GitHub | tested on the board |
+| Update by file upload | untested |
 | Rollback of a crashing firmware | tested on the board |
 | Trips and charging sessions | only tested on the computer with made-up frames |
-| Decoding of vehicle values | only checked against DBC files |
-| CAN reception and wake-up in the car | untested |
+| Decoding of vehicle values | first values plausible in the car, motor power is wrong |
+| CAN reception in the car | tested |
+| Wake-up by CAN, power from the OBD connector | not working or untested |
 
 ## Safety
 
