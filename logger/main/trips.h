@@ -17,6 +17,16 @@ typedef struct {
     uint8_t kind;
 } trip_t;
 
+// what the car showed when it was last seen, kept across power cuts
+typedef struct {
+    uint32_t unix_s;          // 0 if unknown
+    float odo, kwh_in, soc;
+} trip_mark_t;
+
+// the mark stored before; energy added since then at the same place becomes a charging record
+void trips_set_mark(const trip_mark_t *mark);
+// false if there is nothing to store (yet)
+bool trips_mark(trip_mark_t *out);
 // call about once a second; true if a record has just been completed
 bool trips_update(uint32_t now_ms, uint32_t unix_s);
 // close whatever is running, before sleeping or restarting; true as above

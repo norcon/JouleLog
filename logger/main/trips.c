@@ -9,6 +9,7 @@
 #define MIN_KM   0.1f
 #define MIN_KWH  0.1f
 #define CHECKPOINT_MS  10000
+#define MIN_AWAY_KWH  0.5f  // charged while the device had no power
 
 // the last known value of everything a record is made of; below 0: never seen
 typedef struct { float odo, out, in, soc; } reading_t;
@@ -27,6 +28,9 @@ static trip_t records[TRIPS_KEPT];
 static int count;
 static bool running, stopped;  // driving or charging right now, and just no longer
 static uint32_t checkpoint_ms;
+static trip_mark_t before, saved;  // before: from the last run, not yet compared
+static bool compare, have_saved;
+static uint32_t seen_unix;
 
 static void read_value(int index, uint32_t now_ms, float *into)
 {
@@ -101,6 +105,45 @@ static bool end(session_t *s)
     return true;
 }
 
+void trips_set_mark(const trip_mark_t *mark)
+{
+    before = saved = *mark;
+    compare = have_saved = true;
+    seen_unix = mark->unix_s;
+}
+
+static bool known(void) { return last.odo >= 0 && last.in >= 0 && last.soc >= 0; }
+
+bool trips_mark(trip_mark_t *out)
+{
+    // the old mark must survive until it has been compared
+    if (compare || !known()) return false;
+    *out = saved = (trip_mark_t){ .unix_s = seen_unix, .odo = last.odo, .kwh_in = last.in, .soc = last.soc };
+    have_saved = true;
+    return true;
+}
+
+static bool mark_changed(void)
+{
+    if (compare || !known()) return false;
+    return !have_saved || last.odo - saved.odo >= MIN_KM || last.in - saved.kwh_in >= MIN_KWH
+           || last.soc - saved.soc >= 1 || saved.soc - last.soc >= 1;
+}
+
+// The car cuts the power of the diagnostic connector when it is locked, also while charging.
+static bool charged_meanwhile(void)
+{
+    if (!compare || !known()) return false;
+    compare = false;
+    float moved = last.odo - before.odo, added = last.in - before.kwh_in;
+    // after driving, the energy may as well come from recuperation
+    if (moved >= MIN_KM || moved <= -MIN_KM || added < MIN_AWAY_KWH) return false;
+    // start: when the car was last seen before; no duration
+    add(&(trip_t){ .start = before.unix_s, .kwh_in = added, .soc_start = before.soc,
+                   .soc_end = last.soc, .kind = TRIP_CHARGE });
+    return true;
+}
+
 int trips_open(trip_t *out)
 {
     int n = 0;
@@ -116,7 +159,8 @@ void trips_recover(const trip_t *open, int n)
 
 bool trips_checkpoint(uint32_t now_ms)
 {
-    bool due = stopped || ((drive.active || charge.active) && age_ms(now_ms, checkpoint_ms) >= CHECKPOINT_MS);
+    bool due = stopped || ((drive.active || charge.active || mark_changed())
+                           && age_ms(now_ms, checkpoint_ms) >= CHECKPOINT_MS);
     if (due) {
         checkpoint_ms = now_ms;
         stopped = false;
@@ -134,7 +178,8 @@ bool trips_update(uint32_t now_ms, uint32_t unix_s)
     float gear, hv, type;
     bool moving = tesla_get(T_GEAR, now_ms, &gear) && (gear == 2 || gear == 4);  // R or D
     bool charging = tesla_get(T_HV_STATE, now_ms, &hv) && (hv == 4 || hv == 5);
-    bool done = false;
+    if (unix_s) seen_unix = unix_s;
+    bool done = charged_meanwhile();
 
     if (running && !moving && !charging) stopped = true;
     running = moving || charging;

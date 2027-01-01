@@ -60,8 +60,7 @@ static const signal_t signals[] = {
     { 0x32A, T_CHG_MIN,       16, 12, false, 0, 0, 1,              0,     0,    4094 },
     { 0x32A, T_ISO_KOHM,       6, 10, false, 0, 0, 10,             0,     0,   10000 },
     { 0x13D, T_CHG_TYPE,      40,  2, false, 0, 0, 1,              0,     0,       2 },
-    { 0x21D, T_AC_STATE,      52,  3, false, 0, 0, 1,              0,     0,       6 },
-    { 0x472, T_AC_KW,          0,  8, false, 0, 0, 0.1f,           0,     0,      25 },
+    { 0x264, T_AC_KW,         24,  8, false, 0, 0, 0.1f,           0,     0,      25 },  // from the grid
     { 0x292, T_CHG_CAP_KW,    48, 16, false, 0, 0, 0.05f,          0,     0,    1000 },
     { 0x315, T_STATOR,        24,  8, false, 3, 0, 1,           -40,   -39,     214 },
     { 0x315, T_INVERTER,      16,  8, false, 3, 0, 1,           -40,   -39,     214 },

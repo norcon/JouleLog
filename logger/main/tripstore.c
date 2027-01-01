@@ -26,6 +26,8 @@ static void store_open(nvs_handle_t h)
     int n = trips_open(open);
     if (n) nvs_set_blob(h, "open", open, n * sizeof *open);
     else nvs_erase_key(h, "open");
+    trip_mark_t mark;
+    if (trips_mark(&mark)) nvs_set_blob(h, "mark", &mark, sizeof mark);
 }
 
 void tripstore_load(void)
@@ -39,6 +41,10 @@ void tripstore_load(void)
     trip_t open[2];
     size_t open_size = sizeof open;
     bool cut_off = nvs_get_blob(h, "open", open, &open_size) == ESP_OK && open_size % sizeof *open == 0;
+    trip_mark_t mark;
+    size_t mark_size = sizeof mark;
+    if (nvs_get_blob(h, "mark", &mark, &mark_size) == ESP_OK && mark_size == sizeof mark)
+        trips_set_mark(&mark);
     nvs_close(h);
     // the power was cut while driving or charging
     if (cut_off) trips_recover(open, open_size / sizeof *open);

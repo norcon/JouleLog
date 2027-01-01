@@ -102,6 +102,23 @@ int main(void)
     assert(!version_newer("0.13.0", "0.13.0"));
     assert(!version_newer("0.12.9", "0.13.0"));
     assert(!version_newer("junk", "0.13.0"));
+    // charged while the device had no power: same odometer, more energy put in
+    trip_mark_t mark = { .unix_s = 5000, .odo = 2000, .kwh_in = 100, .soc = 40 }, now;
+    unsigned char soc[8] = { 0 };
+    PUT32(soc, 800 << 10);
+    PUT32(odo, 2000000); PUT32(energy, 60000); PUT32(energy + 4, 125000);
+    t += 10000000;
+    trips_set_mark(&mark);
+    tesla_frame(0x3B6, odo, 8, t); tesla_frame(0x3D2, energy, 8, t); tesla_frame(0x292, soc, 8, t);
+    assert(trips_update(t, 0));
+    assert(trips_list(all, TRIPS_KEPT) == 3 && all[0].kind == TRIP_CHARGE && all[0].start == 5000);
+    assert(all[0].seconds == 0 && all[0].kwh_in > 24.9f && all[0].kwh_in < 25.1f && all[0].soc_end > 79.9f);
+    assert(trips_mark(&now) && now.kwh_in > 124.9f && !trips_update(t + 1000, 0));
+    // the car has been driven in between: no record
+    mark.odo = 1990; mark.kwh_in = 100;
+    trips_set_mark(&mark);
+    assert(!trips_mark(&now));  // not before the comparison
+    assert(!trips_update(t + 2000, 0) && trips_list(all, TRIPS_KEPT) == 3);
     puts("time and version check ok");
     return 0;
 }

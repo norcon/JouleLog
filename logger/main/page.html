@@ -106,7 +106,6 @@ nav a.on{color:var(--accent);background:#38d6c418}
   <div class="row"><span>SOH calculated (now ÷ new)</span><b id="sohcalc">–</b></div></div>
  <div class="card wide"><h2>Charging</h2>
   <div class="row"><span>Charger</span><b id="chgtype">–</b></div>
-  <div class="row"><span>AC charging state</span><b id="acstate">–</b></div>
   <div class="row"><span>AC charging power</span><b id="ackw">–</b></div>
   <div class="row"><span>Time to full</span><b id="chgmin">–</b></div>
   <div class="row"><span>Charging power possible</span><b id="chgcap">–</b></div>
@@ -261,8 +260,8 @@ const T = {soc: 0, packv: 1, packa: 2, kw: 3, speed: 4, gear: 5, pedal: 6, rear:
            ambient: 17, coolant: 18, ptmin: 19, ptmax: 20, dcdcv: 21, dcdca: 22, lva: 23, kwhout: 24, kwhin: 25,
            regen: 26, discharge: 27, range: 28, whkm: 29, newkwh: 30, soh: 31, sohcalc: 32,
            celldiff: 33, ackwh: 34, dckwh: 35, regenkwh: 36, drivekwh: 37, chgmin: 38, iso: 39, chgtype: 40,
-           acstate: 41, ackw: 42, chgcap: 43, stator: 44, inverter: 45, brake: 46, hv: 47,
-           tripkm: 48, tripkwh: 49, trip100: 50, lastchg: 51};
+           ackw: 41, chgcap: 42, stator: 43, inverter: 44, brake: 45, hv: 46,
+           tripkm: 47, tripkwh: 48, trip100: 49, lastchg: 50};
 
 // values of esp_reset_reason()
 const resets = {1: 'Power on', 3: 'Software restart', 4: 'Crash', 5: 'Watchdog', 6: 'Watchdog', 7: 'Watchdog',
@@ -365,7 +364,9 @@ function records(id, list, text) {
   $(id).innerHTML = list.length ? list.map(r => {
     const when = r.start ? new Date(r.start * 1000).toLocaleString('en-GB', {dateStyle: 'short', timeStyle: 'short'}) : 'time unknown';
     const soc = r.soc0 < 0 || r.soc1 < 0 ? '' : `, ${r.soc0} → ${r.soc1} %`;
-    return `<div class="row"><span>${when}<br>${Math.round(r.s / 60)} min${soc}</span><b>${text(r)}</b></div>`;
+    // no duration: charged while the device had no power, some time after "when"
+    const head = r.s ? `${when}<br>${Math.round(r.s / 60)} min` : `after ${when}<br>while off`;
+    return `<div class="row"><span>${head}${soc}</span><b>${text(r)}</b></div>`;
   }).join('') : 'none yet';
 }
 async function loadTrips() {
@@ -467,7 +468,6 @@ function show(s, rate, bits, now) {
   set('sohcalc', unit(t[T.sohcalc], 1, '%'));
   const pick = (v, list) => v === null ? '–' : list[v] ?? '?';
   set('chgtype', pick(t[T.chgtype], ['none', 'DC', 'AC']));
-  set('acstate', pick(t[T.acstate], ['inactive', 'blocked', 'standby', 'charging', 'charger shut down', 'vehicle shut down', 'fault']));
   set('hv', pick(t[T.hv], ['off', 'coming up', 'going down', 'driving', 'charging', 'DC charging', 'on']));
   set('brake', pick(t[T.brake], ['released', 'pressed']));
   [['ackw', 1, 'kW'], ['chgmin', 0, 'min'], ['chgcap', 0, 'kW'], ['ackwh', 1, 'kWh'], ['dckwh', 1, 'kWh'],

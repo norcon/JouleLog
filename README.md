@@ -96,6 +96,8 @@ to a computer.
   total). They are computed from the odometer and energy counters of the car. A record is closed
   2 minutes after parking (charging: 1 minute after it ends) or when the device goes to sleep.
   Running ones are stored every 10 s and when they stop, so they survive if the car cuts the power.
+- Charging while the device has no power is added at the next start, if the odometer has not moved
+  and at least 0.5 kWh went into the battery: energy and state of charge, without duration.
 - The car may switch off the diagnostic connector when you leave: the device is then off until the
   car wakes up, without web page and without recording
 - Tab **System**: card usage, load, stability, firmware update, format the card (tap twice, erases
